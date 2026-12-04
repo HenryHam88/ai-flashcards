@@ -568,14 +568,17 @@ extension NotesPdf on PdfExportService {
 class KpExportRow {
   final KnowledgePoint kp;
   final String explanation;
-  const KpExportRow(this.kp, {this.explanation = ''});
+  /// 讲解之后的追问对话（user / assistant），导出时可选用。
+  final List<Map<String, String>> followUps;
+  const KpExportRow(this.kp, {this.explanation = '', this.followUps = const []});
 }
 
 class KpPdfOptions {
   final bool includeExplanation;
+  final bool includeFollowUps;
   final bool showPage;
   final bool showType;
-  const KpPdfOptions({this.includeExplanation = true, this.showPage = true, this.showType = true});
+  const KpPdfOptions({this.includeExplanation = true, this.includeFollowUps = false, this.showPage = true, this.showType = true});
 }
 
 extension KpPdf on PdfExportService {
@@ -584,6 +587,11 @@ extension KpPdf on PdfExportService {
     for (final it in items) {
       yield* [it.kp.title, it.kp.content, it.kp.chapter, it.kp.section, it.kp.type];
       if (o.includeExplanation) yield it.explanation;
+      if (o.includeFollowUps) {
+        for (final m in it.followUps) {
+          yield m['content'] ?? '';
+        }
+      }
     }
   }
 
@@ -619,6 +627,16 @@ extension KpPdf on PdfExportService {
         f.gap(3);
         f.text('AI 讲解', size: 11, color: PdfColors.sageDark, bold: true, lineGap: 3);
         await f.rich(it.explanation, size: 10.5, color: PdfColors.sub);
+      }
+      if (o.includeExplanation && o.includeFollowUps) {
+        for (final m in it.followUps) {
+          final user = m['role'] == 'user';
+          final body = (m['content'] ?? '').trim();
+          if (body.isEmpty) continue;
+          f.gap(3);
+          f.text(user ? '追问' : '回答', size: 11, color: PdfColors.sageDark, bold: true, lineGap: 3);
+          await f.rich(body, size: 10.5, color: PdfColors.sub);
+        }
       }
       f.divider(before: 6, after: 12);
     }

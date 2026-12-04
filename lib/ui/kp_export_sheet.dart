@@ -34,7 +34,7 @@ class KpExportSheet extends StatefulWidget {
 class _KpExportSheetState extends State<KpExportSheet> {
   KpExportSelection? sel;
   final expanded = <String>{};
-  bool includeExplanation = true, generateMissing = false, showPage = true, showType = true;
+  bool includeExplanation = true, includeFollowUps = false, generateMissing = false, showPage = true, showType = true;
   bool busy = false;
   String? error, progress;
   double frac = 0;
@@ -93,11 +93,27 @@ class _KpExportSheetState extends State<KpExportSheet> {
       }
       if (!mounted) return;
       setState(() => progress = '正在排版…');
-      final rows = [
-        for (final k in picked)
-          KpExportRow(k, explanation: includeExplanation ? ((await s.repo.explain(k.id))?.firstAnswer ?? '') : '')
-      ];
-      final opt = KpPdfOptions(includeExplanation: includeExplanation, showPage: showPage, showType: showType);
+      final rows = <KpExportRow>[];
+      for (final k in picked) {
+        var explanation = includeExplanation ? ((await s.repo.explain(k.id))?.firstAnswer ?? '') : '';
+        var follow = <Map<String, String>>[];
+        if (includeExplanation) {
+          final chat = await s.repo.studyChatForKp(widget.projectId, k.id);
+          if (chat != null && chat.messages.isNotEmpty) {
+            if (explanation.trim().isEmpty) {
+              for (final m in chat.messages) {
+                if (m['role'] == 'assistant' && (m['content'] ?? '').trim().isNotEmpty) {
+                  explanation = m['content']!;
+                  break;
+                }
+              }
+            }
+            if (includeFollowUps) follow = kpFollowUps(chat.messages);
+          }
+        }
+        rows.add(KpExportRow(k, explanation: explanation, followUps: follow));
+      }
+      final opt = KpPdfOptions(includeExplanation: includeExplanation, includeFollowUps: includeFollowUps, showPage: showPage, showType: showType);
       final svc = await s.pdfExporter();
       final project = await s.repo.project(widget.projectId);
       final title = project?.name ?? '知识点';
@@ -179,6 +195,13 @@ class _KpExportSheetState extends State<KpExportSheet> {
               subtitle: '用「并发数」同时讲解，可随时停止；失败的仍会导出正文',
               value: generateMissing,
               onChanged: busy ? (_) {} : (v) => setState(() => generateMissing = v)),
+        if (includeExplanation)
+          SwitchTile(
+              icon: Icons.forum_outlined,
+              title: '包含追问对话',
+              subtitle: '把讲解后面的提问和回答也写进 PDF，默认不包含',
+              value: includeFollowUps,
+              onChanged: busy ? (_) {} : (v) => setState(() => includeFollowUps = v)),
         SwitchTile(
             icon: Icons.pin_outlined,
             title: '显示页码',
@@ -267,4 +290,11 @@ class _KpExportSheetState extends State<KpExportSheet> {
       ),
     );
   }
+}
+
+/// 讲解对话里第一条助手回复之后的追问和回答。
+List<Map<String, String>> kpFollowUps(List<Map<String, String>> messages) {
+  final i = messages.indexWhere((m) => m['role'] == 'assistant');
+  if (i < 0 || i + 1 >= messages.length) return const [];
+  return messages.sublist(i + 1);
 }

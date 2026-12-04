@@ -617,17 +617,18 @@ class AppState extends ChangeNotifier {
   }
 
   /// 伴学这次要发的消息：选中资料原文进系统提示；附件按模型上下文长度动态分配，放不下时先丢最早的对话，再截断附件。
-  Future<(List<Map<String, String>>, WebMode)> _studyPrompt(StudyChat chat, String question) async {
+  Future<(List<Map<String, String>>, WebMode)> _studyPrompt(StudyChat chat, String question, {String extraSystem = ''}) async {
     final st = study;
     final mat = await st.material(chat.projectId, chat.scope);
     final scope = chat.scope.isEmpty ? '（未选择资料）' : await st.scopeLabel(chat.projectId, chat.scope);
     final web = settings.web(chatOn: chat.web, chatMode: chat.webMode == null ? null : (chat.webMode == 'normal' ? WebMode.normal : WebMode.deep));
-    final system = Prompts.fill(settings.prompt('study'), {
+    var system = Prompts.fill(settings.prompt('study'), {
       'scope': mat.truncated ? '$scope（原文较长，只附上了前 ${mat.used} 字，约占所选范围的 ${mat.percent}%）' : scope,
       'material': mat.text.isEmpty
           ? (web == WebMode.off ? '（没有选择资料，请按一般教材知识回答，并提醒学生选择资料）' : '（没有选择资料，可以联网查资料回答，并提醒学生选择资料）')
           : mat.text,
     });
+    if (extraSystem.trim().isNotEmpty) system = '${extraSystem.trim()}\n\n$system';
     // 附件：文档文字拼进系统提示，图片随这次提问一起发给模型看
     final docs = [
       for (final a in chat.attachments.where((a) => !a.isImage)) (name: a.name, text: await attachmentText(a), truncated: false),
@@ -667,8 +668,8 @@ class AppState extends ChangeNotifier {
 
   /// AI 伴学：每次都把选中资料的原文放进系统提示，对话本身只存可见内容。
   /// [title]：新对话的标题（默认取问题开头）。选了提示词时问题后面会带上提示词，标题只取用户自己的提问。
-  Future<StudyChat> studyAsk(StudyChat chat, String question, {AiIo? io, String? title}) async {
-    final (msgs, web) = await _studyPrompt(chat, question);
+  Future<StudyChat> studyAsk(StudyChat chat, String question, {AiIo? io, String? title, String extraSystem = ''}) async {
+    final (msgs, web) = await _studyPrompt(chat, question, extraSystem: extraSystem);
     final r = await _answer(await studyLlm(chat: chat), msgs, web: web, io: io);
     chat.messages = [...chat.messages, {'role': 'user', 'content': question}, {'role': 'assistant', 'content': r.content, ...r.extras()}];
     if (chat.title.isEmpty) {
@@ -901,6 +902,96 @@ class AppState extends ChangeNotifier {
     return KpExplainReport(todo.length - errors.length, todo.length, errors);
   }
 
+  /// 知识点讲解对话的资料范围：优先整章（和伴学一样带上前后文）；没有章节时用该页及相邻页。
+  Future<List<MaterialRef>> kpScope(KnowledgePoint kp) async {
+    if (kp.docId.isEmpty) return [];
+    if (kp.chapter.isNotEmpty) {
+      final plan = await repo.chapterPlan(kp.docId);
+      final ch = plan?.chapters.where((c) => c.title == kp.chapter).firstOrNull;
+      if (ch != null) return [MaterialRef(docId: kp.docId, chapter: kp.chapter, pageFrom: ch.start, pageTo: ch.end)];
+      return [MaterialRef(docId: kp.docId, chapter: kp.chapter)];
+    }
+    if (kp.page > 0) {
+      final from = kp.page > 1 ? kp.page - 1 : 1;
+      return [MaterialRef(docId: kp.docId, pageFrom: from, pageTo: kp.page + 1)];
+    }
+    return [];
+  }
+
+  /// 加载或创建这一知识点的讲解对话（一人一点，标题为知识点标题）。尚未产生消息时不写入。
+  Future<StudyChat> kpChat(KnowledgePoint kp) async {
+    final existing = await repo.studyChatForKp(kp.projectId, kp.id);
+    if (existing != null) {
+      if (existing.scope.isEmpty) existing.scope = await kpScope(kp);
+      return existing;
+    }
+    return StudyChat(
+      id: 'kpchat_${kp.id}',
+      projectId: kp.projectId,
+      title: kp.title,
+      kpId: kp.id,
+      scope: await kpScope(kp),
+    );
+  }
+
+  /// 保证对话里已有第一条讲解：已有对话直接返回；否则用 ExplainCache（批量讲解写入的）或现场生成。
+  /// [force] 时重新生成第一条并丢掉后面的追问。
+  Future<StudyChat> ensureKpExplanation(KnowledgePoint kp, {AiIo? io, bool force = false}) async {
+    var chat = await kpChat(kp);
+    if (!force && chat.messages.isNotEmpty) return chat;
+    final cached = force ? null : await repo.explain(kp.id);
+    final explain = (cached != null && cached.messages.isNotEmpty) ? cached : await explainKp(kp, io: io, force: force);
+    final first = explain.messages.length > 1
+        ? Map<String, String>.from(explain.messages[1])
+        : {'role': 'assistant', 'content': explain.firstAnswer};
+    first['role'] = 'assistant';
+    chat.messages = [first];
+    if (chat.title.isEmpty) chat.title = kp.title;
+    chat.kpId = kp.id;
+    if (chat.scope.isEmpty) chat.scope = await kpScope(kp);
+    chat.updatedAt = DateTime.now();
+    await repo.saveStudyChat(chat);
+    return chat;
+  }
+
+  /// 清空这一知识点的讲解对话（附件一并去掉），可选马上用缓存重新填上第一条。
+  Future<StudyChat> resetKpChat(KnowledgePoint kp, {bool reseeds = true, AiIo? io}) async {
+    var chat = await kpChat(kp);
+    final ids = [for (final a in chat.attachments) a.id];
+    for (final id in ids) {
+      await removeChatAttachment(chat, id);
+    }
+    chat.messages = [];
+    chat.attachments = [];
+    chat.updatedAt = DateTime.now();
+    await repo.saveStudyChat(chat);
+    if (reseeds) return ensureKpExplanation(kp, io: io);
+    return chat;
+  }
+
+  /// 重新生成最后一条 AI 回复：只有讲解、还没有追问时走 [explainKp]；否则重发上一条问题。
+  Future<StudyChat> regenerateKpReply(StudyChat chat, KnowledgePoint kp, {AiIo? io}) async {
+    if (chat.messages.isEmpty) return ensureKpExplanation(kp, io: io, force: true);
+    final last = chat.messages.last;
+    final onlyFirst = chat.messages.length == 1 && last['role'] == 'assistant';
+    if (onlyFirst) return ensureKpExplanation(kp, io: io, force: true);
+    // 去掉最后一条助手回复，用上一条用户问题再问一次
+    var i = chat.messages.length - 1;
+    if (chat.messages[i]['role'] == 'assistant') i--;
+    if (i < 0 || chat.messages[i]['role'] != 'user') return chat;
+    final question = chat.messages[i]['content'] ?? '';
+    chat.messages = chat.messages.sublist(0, i);
+    return kpAsk(chat, kp, question, io: io);
+  }
+
+  /// 知识点追问：每次把知识点内容和教材原文（该章或相邻页）放进系统提示，走伴学同一套发送逻辑。
+  Future<StudyChat> kpAsk(StudyChat chat, KnowledgePoint kp, String question, {AiIo? io}) async {
+    if (chat.kpId.isEmpty) chat.kpId = kp.id;
+    if (chat.title.isEmpty) chat.title = kp.title;
+    if (chat.scope.isEmpty) chat.scope = await kpScope(kp);
+    return studyAsk(chat, question, io: io, title: chat.title, extraSystem: kpTutorPreamble(kp));
+  }
+
   /// 主观题 AI 批改，返回 (得分 0-10, 点评)。
   Future<(int, String)> gradeSubjective(Question q, String userAnswer) async {
     final prompt = Prompts.fill(settings.prompt('grade'), {'stem': q.stem, 'answer': q.answer, 'user_answer': userAnswer});
@@ -950,4 +1041,17 @@ class KpExplainReport {
     if (errors.isEmpty) return '已讲解 $ok 个知识点';
     return '已讲解 $ok/$total 个，${errors.length} 个失败';
   }
+}
+
+/// 知识点讲解对话里每轮追加到系统提示前面的说明：当前知识点 + 让模型围绕它回答。
+String kpTutorPreamble(KnowledgePoint kp) {
+  final chapter = [kp.chapter, if (kp.section.isNotEmpty) kp.section].where((e) => e.isNotEmpty).join(' · ');
+  return [
+    r'你正在讲解下面这个知识点，学生的问题都围绕它展开。请以教材原文为依据，公式用 $...$ 或 $$...$$。',
+    '标题：${kp.title}',
+    if (kp.type.isNotEmpty) '类型：${kp.type}',
+    if (chapter.isNotEmpty) '章节：$chapter',
+    if (kp.page > 0) '页码：第 ${kp.page} 页',
+    if (kp.content.trim().isNotEmpty) '内容：\n${kp.content.trim()}',
+  ].join('\n');
 }

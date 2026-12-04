@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-05
+
+### 变更
+
+- 知识点讲解改成和「AI 伴学」一样的对话：第一条是讲解（已批量讲解过的打开就能看到），下面可以继续追问。输入框、常用提示词、联网、模型、附件、「复制」「存为笔记」「重新生成」都沿用伴学的做法；每个知识点一个对话，关掉再打开还在，也可以「重新开始」。这些对话会出现在伴学的「历史对话」里，也会跟着备份和导出到 Obsidian / Notion。
+- 导出知识点 PDF 增加「包含追问对话」（默认关闭），打开后会把讲解后面的提问和回答也写进去。
+
 ## [1.7.0] - 2026-12-05
 
 ### 新增
@@ -280,7 +287,8 @@
 - 完整的 LaTeX 公式排版与 Markdown 格式显示。
 - 学习统计页面。
 
-[Unreleased]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/HenryHam88/ai-flashcards/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/HenryHam88/ai-flashcards/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/HenryHam88/ai-flashcards/compare/v1.5.0...v1.6.0

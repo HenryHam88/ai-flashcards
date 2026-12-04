@@ -17,6 +17,7 @@ import 'ai_widgets.dart';
 import 'llm_settings_page.dart';
 import 'chapter_reparse.dart' show KpPendingCard, showChapterKps;
 import 'kp_export_sheet.dart';
+import 'kp_explain_page.dart';
 import 'mindmap_view.dart';
 import 'notes_page.dart' show openNoteFor, pickKnowledgePoint;
 import 'number_input.dart';
@@ -543,7 +544,14 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(c.title.isEmpty ? '新对话' : c.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      Text('${c.messages.length ~/ 2} 轮 · ${c.updatedAt.month}月${c.updatedAt.day}日', style: TextStyle(color: M.sub, fontSize: 12)),
+                      Text(
+                        [
+                          if (c.kpId.isNotEmpty) '知识点讲解',
+                          '${c.messages.where((m) => m['role'] == 'user').length} 轮',
+                          '${c.updatedAt.month}月${c.updatedAt.day}日',
+                        ].join(' · '),
+                        style: TextStyle(color: M.sub, fontSize: 12),
+                      ),
                     ]),
                   ),
                   IconButton(
@@ -564,6 +572,15 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
       ),
     );
     if (picked == null || !mounted) return;
+    if (picked.kpId.isNotEmpty) {
+      final kp = await s.repo.kp(picked.kpId);
+      if (!mounted) return;
+      if (kp != null) {
+        Navigator.pop(context);
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => KpExplainPage(kp: kp)));
+        return;
+      }
+    }
     setState(() => (chat = picked, scope = picked.scope));
     _notify();
     _measure();

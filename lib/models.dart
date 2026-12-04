@@ -851,6 +851,8 @@ class StudyChat {
   String id;
   String projectId;
   String title;
+  /// 非空 = 这个对话是某个知识点的讲解（一人一点、可追问），会出现在「历史对话」里。
+  String kpId;
   List<MaterialRef> scope;
   List<Map<String, String>> messages; // 只存可见对话（user / assistant），资料原文每次发送时拼进系统提示
   /// 这个对话的联网设置：null = 跟随「我的 → AI 模型」里的全局设置。
@@ -869,6 +871,7 @@ class StudyChat {
       {required this.id,
       required this.projectId,
       this.title = '',
+      this.kpId = '',
       List<MaterialRef>? scope,
       List<Map<String, String>>? messages,
       this.web,
@@ -888,6 +891,7 @@ class StudyChat {
         'id': id,
         'projectId': projectId,
         'title': title,
+        if (kpId.isNotEmpty) 'kpId': kpId,
         'scope': [for (final r in scope) r.toJson()],
         'messages': messages,
         if (web != null) 'web': web,
@@ -903,6 +907,7 @@ class StudyChat {
         id: j['id'],
         projectId: j['projectId'] ?? '',
         title: j['title'] ?? '',
+        kpId: j['kpId'] ?? '',
         scope: [for (final r in (j['scope'] as List?) ?? const []) MaterialRef.fromJson((r as Map).cast<String, dynamic>())],
         messages: [for (final m in (j['messages'] as List?) ?? const []) (m as Map).map((k, v) => MapEntry('$k', '$v'))],
         web: j['web'] is bool ? j['web'] : null,

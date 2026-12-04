@@ -268,9 +268,34 @@ $$P(A\mid B)=\frac{P(AB)}{P(B)}$$
   testWidgets('知识点详情：完整内容和已缓存的 AI 讲解', (t) async {
     final list = await t.runAsync(seedKps);
     await shoot(t, KpExplainPage(kp: list!.first), '64_kp_detail', after: () async {
-      expect(find.text('AI 讲解'), findsWidgets);
+      await settle(t, 6);
+      expect(find.text('知识点讲解'), findsOneWidget);
       expect(find.text('重新生成'), findsOneWidget);
       expect(find.text('存为笔记'), findsOneWidget);
+      expect(find.text('查看原文'), findsOneWidget);
+    });
+  });
+
+  testWidgets('知识点讲解对话：第一条讲解和追问', (t) async {
+    final list = await t.runAsync(seedKps);
+    await t.runAsync(() async {
+      await state.repo.saveStudyChat(StudyChat(
+        id: 'kpchat_k12_k0',
+        projectId: 'p1',
+        title: '条件概率',
+        kpId: 'k12_k0',
+        messages: [
+          {'role': 'assistant', 'content': r'**关键**：分母 $P(B)$ 必须大于零，否则「在 $B$ 发生的条件下」没有意义。$P(A\mid B)=\dfrac{P(AB)}{P(B)}$。'},
+          {'role': 'user', 'content': '能再举一个书上的例子吗？'},
+          {'role': 'assistant', 'content': r'书上的不放回抽样：第一次取到一等品记为 $A$，第二次取到一等品记为 $B$，则 $P(B\mid A)=\dfrac{2}{3}$。'},
+        ],
+      ));
+    });
+    await shoot(t, KpExplainPage(kp: list!.first), '67_kp_chat', after: () async {
+      await settle(t, 6);
+      expect(find.text('能再举一个书上的例子吗？'), findsOneWidget);
+      expect(find.text('存为笔记'), findsWidgets);
+      expect(find.text('重新生成'), findsOneWidget);
     });
   });
 

@@ -166,6 +166,108 @@ void main() {
     expect(t2, isNot(contains('AI 讲解')));
     expect(t2, isNot(contains('其中 1 个有 AI 讲解')));
   });
+
+  group('讲解对话', () {
+    late AppState s;
+    late CountingLlm llm;
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      llm = CountingLlm();
+      s = AppState(Repository(MemoryDocStore()), Settings(await SharedPreferences.getInstance(), MemorySecretStore()),
+          llmFactory: (_, _) => llm, studyLlmFactory: (_, _) => llm);
+      await seedSampleData(s.repo);
+      await seedChapterPages(s.repo);
+      await s.repo.saveKps([
+        KnowledgePoint(id: 'kp1', projectId: 'p1', docId: 'd1', chapter: '第一章 随机事件与概率', title: '条件概率', content: '设 P(B)>0', page: 12, type: '定义'),
+      ]);
+    });
+
+    test('第一条来自缓存，再次打开不请求；对话会保存，再加载还能恢复', () async {
+      final k = (await s.repo.kp('kp1'))!;
+      await s.explainKp(k);
+      expect(llm.calls, 1);
+      final chat = await s.ensureKpExplanation(k);
+      expect(chat.kpId, 'kp1');
+      expect(chat.title, '条件概率');
+      expect(chat.messages, hasLength(1));
+      expect(chat.messages.single['role'], 'assistant');
+      expect(chat.messages.single['content'], contains('条件概率 讲解'));
+      expect(llm.calls, 1, reason: '用缓存填第一条，不再请求');
+      expect(chat.scope, isNotEmpty);
+
+      final loaded = await s.kpChat(k);
+      expect(loaded.id, chat.id);
+      expect(loaded.messages.single['content'], chat.messages.single['content']);
+      final fromRepo = await s.repo.studyChatForKp('p1', 'kp1');
+      expect(fromRepo?.messages.single['content'], contains('条件概率 讲解'));
+    });
+
+    test('追问把知识点内容和教材原文放进系统提示，可见对话里没有系统消息', () async {
+      final k = (await s.repo.kp('kp1'))!;
+      final chat = await s.ensureKpExplanation(k);
+      llm.calls = 0;
+      await s.kpAsk(chat, k, '为什么分母不能为零？');
+      expect(llm.calls, 1);
+      final sent = llm.chats.last;
+      expect(sent.first['role'], 'system');
+      expect(sent.first['content'], contains('条件概率'));
+      expect(sent.first['content'], contains('设 P(B)>0'));
+      expect(sent.first['content'], contains('乘法定理'), reason: '教材原文（该章）');
+      expect(sent.last['role'], 'user');
+      expect(sent.last['content'], '为什么分母不能为零？');
+      expect(chat.messages.length, 3);
+      expect(chat.messages.every((m) => m['role'] != 'system'), isTrue);
+      expect(chat.messages[1]['content'], '为什么分母不能为零？');
+      expect((await s.repo.studyChatForKp('p1', 'kp1'))!.messages, hasLength(3));
+    });
+
+    test('重新开始后只留下缓存里的第一条讲解', () async {
+      final k = (await s.repo.kp('kp1'))!;
+      final chat = await s.ensureKpExplanation(k);
+      await s.kpAsk(chat, k, '再举个例子');
+      expect(chat.messages.length, 3);
+      final reset = await s.resetKpChat(k);
+      expect(reset.messages, hasLength(1));
+      expect(reset.messages.single['role'], 'assistant');
+      expect(reset.messages.single['content'], contains('条件概率 讲解'));
+    });
+  });
+
+  test('知识点 PDF：打开「包含追问对话」后会附上提问和回答', () async {
+    final items = [
+      KpExportRow(
+        kp('a', chapter: '第一章', section: '1.1', type: '定义', page: 12, title: '条件概率', content: r'设 $P(B)>0$'),
+        explanation: '分母必须大于零。',
+        followUps: [
+          {'role': 'user', 'content': '为什么？'},
+          {'role': 'assistant', 'content': r'否则 $P(A\mid B)$ 没有定义。'},
+        ],
+      ),
+    ];
+    final r = FakeRaster();
+    final t = pdfText(await PdfExportService(font(), math: r).knowledgePoints(
+      '概率论',
+      items,
+      const KpPdfOptions(includeFollowUps: true),
+      now: DateTime(2026, 12, 5),
+    ));
+    expect(t, contains('AI 讲解'));
+    expect(t, contains('分母必须大于零'));
+    expect(t, contains('追问'));
+    expect(t, contains('为什么？'));
+    expect(t, contains('回答'));
+    expect(t, contains('没有定义'));
+    expect(r.seen, contains(r'P(A\mid B)'));
+    final t2 = pdfText(await PdfExportService(font(), math: FakeRaster()).knowledgePoints(
+      '概率论',
+      items,
+      const KpPdfOptions(),
+      now: DateTime(2026, 12, 5),
+    ));
+    expect(t2, contains('分母必须大于零'));
+    expect(t2, isNot(contains('追问')));
+    expect(t2, isNot(contains('为什么？')));
+  });
 }
 
 /// 记录并发峰值的假模型，每个知识点返回带标题的讲解。

@@ -278,6 +278,14 @@ class Repository {
         ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   Future<void> saveStudyChat(StudyChat c) => store.put('study_chats', c.id, c.projectId, c.toJson());
   Future<void> deleteStudyChat(String id) => store.delete('study_chats', id);
+  /// 某个知识点的讲解对话（一人一点）。没有则返回 null。
+  Future<StudyChat?> studyChatForKp(String projectId, String kpId) async {
+    if (kpId.isEmpty) return null;
+    for (final c in await studyChats(projectId)) {
+      if (c.kpId == kpId) return c;
+    }
+    return null;
+  }
 
   // ---------- 笔记 ----------
   Future<List<StudyNote>> notes({String? projectId}) async =>
