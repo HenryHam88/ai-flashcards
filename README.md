@@ -68,6 +68,11 @@
     <td align="center"><img src="docs/screenshots/42_concurrency.png" width="190"><br><sub>并发数</sub></td>
     <td align="center"><img src="docs/screenshots/43_typed_count.png" width="190"><br><sub>直接输入数量</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/64_kp_detail.png" width="190"><br><sub>知识点讲解</sub></td>
+    <td align="center"><img src="docs/screenshots/65_batch_explain.png" width="190"><br><sub>整章批量讲解</sub></td>
+    <td align="center"><img src="docs/screenshots/66_kp_export.png" width="190"><br><sub>导出知识点 PDF</sub></td>
+  </tr>
 </table>
 
 </details>
@@ -91,6 +96,8 @@
 **学习与 AI**
 - 学习板块：每章可生成思维导图，能编辑、展开收起，也可存成图片
 - 「AI 伴学」按章节或页码选资料对话，依据原文回答，可存为笔记；能发 PDF、Word、TXT 和图片（每个对话最多 5 个）
+- 知识点讲解：点开卡片看完整内容和「AI 讲解」（结合教材原文，结果会缓存，可重新生成或存为笔记）；整章批量讲解按并发数同时进行，遇到 429 自动重试
+- 导出知识点 PDF：多选章节或单个知识点，可按类型筛选，可选包含已缓存的 AI 讲解以及页码 / 类型标签
 - 知识点笔记：照片、我的理解、AI 讲解、相关题目和带页码的原文；可导出 PDF
 - 收藏知识点、闪卡和题目，集中复习
 - AI 联网搜索默认开「深度搜索」，回答下面会列出参考网页；出闪卡和出题不联网

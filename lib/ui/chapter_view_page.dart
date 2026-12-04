@@ -8,6 +8,7 @@ import '../theme/glass.dart';
 import '../theme/html_clean.dart' show displayPlainText;
 import 'chapter_editor_page.dart';
 import 'chapter_reparse.dart';
+import 'kp_export_sheet.dart';
 
 // ============================================================================
 // 章节内容（只读）：按页显示某一章解析出的文字，公式按教材样式排版。
@@ -148,6 +149,8 @@ class _ChapterViewPageState extends State<ChapterViewPage> {
       changed = await undoChapterReparse(context, doc, r);
     } else if (v == 'kps' || v == 'reanalyze') {
       await showChapterKps(context, doc, r, reanalyze: v == 'reanalyze');
+    } else if (v == 'export_kps') {
+      await showKpExportSheet(context, projectId: doc.projectId, preselectChapter: r.title);
     }
     if (changed && mounted) await _load();
   }
@@ -227,6 +230,7 @@ class _ChapterViewPageState extends State<ChapterViewPage> {
             if (hasUndo) const PopupMenuItem(value: 'undo', child: Text('恢复上次解析')),
             const PopupMenuItem(value: 'kps', child: Text('查看知识点')),
             const PopupMenuItem(value: 'reanalyze', child: Text('重新分析知识点')),
+            const PopupMenuItem(value: 'export_kps', child: Text('导出 PDF')),
           ],
         ),
       ],

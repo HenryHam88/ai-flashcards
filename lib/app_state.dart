@@ -845,6 +845,62 @@ class AppState extends ChangeNotifier {
     return _answer(await studyLlm(), [{'role': 'user', 'content': prompt}], web: settings.web(), io: io);
   }
 
+  /// 讲解一个知识点：与「AI 解释」同一个提示词，带上知识点内容和教材原文；结果缓存在 ExplainCache（id = 知识点 id）。
+  /// [force] 为 true 时忽略缓存并重新生成（「重新生成」）。
+  Future<ExplainCache> explainKp(KnowledgePoint kp, {AiIo? io, bool force = false}) async {
+    if (!force) {
+      final cached = await repo.explain(kp.id);
+      if (cached != null && cached.messages.isNotEmpty) return cached;
+    }
+    final item = [kp.title, if (kp.content.isNotEmpty) kp.content].join('\n');
+    final src = await sourceText(kp.docId, kp.page);
+    final prompt = Prompts.fill(settings.prompt('explain'),
+        {'item': item, 'page': '${kp.page}', 'source': src.isEmpty ? '（无原文）' : src});
+    final r = await _answer(await studyLlm(), [{'role': 'user', 'content': prompt}], web: settings.web(), io: io);
+    final c = ExplainCache(id: kp.id, projectId: kp.projectId, kind: 'kp', title: kp.title, messages: [
+      {'role': 'user', 'content': prompt},
+      {'role': 'assistant', 'content': r.content, ...r.extras()},
+    ]);
+    await repo.saveExplain(c);
+    return c;
+  }
+
+  /// 批量讲解：[onlyMissing] 时跳过已有缓存的。走全局限流和「并发数」；某个失败不影响其他。取消时停止开新任务。
+  Future<KpExplainReport> explainKps(List<KnowledgePoint> kps,
+      {bool onlyMissing = true, void Function(int done, int total, String current)? onProgress, AiCancel? cancel}) async {
+    final todo = <KnowledgePoint>[];
+    for (final k in kps) {
+      if (onlyMissing) {
+        final cached = await repo.explain(k.id);
+        if (cached != null && cached.messages.isNotEmpty) continue;
+      }
+      todo.add(k);
+    }
+    final errors = <String, String>{};
+    var done = 0;
+    onProgress?.call(0, todo.length, todo.isEmpty ? '' : todo.first.title);
+    if (todo.isEmpty) return KpExplainReport(0, 0, const {});
+    try {
+      await runPool<void>(todo.length, settings.concurrency, (i) async {
+        if (cancel?.cancelled == true) throw LlmCancelled();
+        final k = todo[i];
+        try {
+          await explainKp(k, io: AiIo(cancel: cancel), force: !onlyMissing);
+        } on LlmCancelled {
+          rethrow;
+        } catch (e) {
+          errors[k.id] = '$e';
+        }
+      }, onDone: (d, total) {
+        done = d;
+        onProgress?.call(d, total, d < todo.length ? todo[d].title : '');
+      });
+    } on LlmCancelled {
+      return KpExplainReport(done, todo.length, errors, cancelled: true);
+    }
+    return KpExplainReport(todo.length - errors.length, todo.length, errors);
+  }
+
   /// 主观题 AI 批改，返回 (得分 0-10, 点评)。
   Future<(int, String)> gradeSubjective(Question q, String userAnswer) async {
     final prompt = Prompts.fill(settings.prompt('grade'), {'stem': q.stem, 'answer': q.answer, 'user_answer': userAnswer});
@@ -879,5 +935,19 @@ class SessionTimer {
     _done = true;
     touch();
     if (_active >= 5) onEnd(_active, start);
+  }
+}
+
+/// 批量讲解结果：[ok] 成功数，[total] 计划数（跳过已缓存的不算在内），[errors] 失败的知识点 id → 原因。
+class KpExplainReport {
+  final int ok, total;
+  final Map<String, String> errors;
+  final bool cancelled;
+  const KpExplainReport(this.ok, this.total, this.errors, {this.cancelled = false});
+  String get summary {
+    if (total == 0) return '这些知识点都已经有讲解了';
+    if (cancelled) return '已停止（完成 $ok/$total）';
+    if (errors.isEmpty) return '已讲解 $ok 个知识点';
+    return '已讲解 $ok/$total 个，${errors.length} 个失败';
   }
 }

@@ -16,6 +16,7 @@ import '../theme/glass.dart';
 import 'ai_widgets.dart';
 import 'llm_settings_page.dart';
 import 'chapter_reparse.dart' show KpPendingCard, showChapterKps;
+import 'kp_export_sheet.dart';
 import 'mindmap_view.dart';
 import 'notes_page.dart' show openNoteFor, pickKnowledgePoint;
 import 'number_input.dart';
@@ -171,6 +172,10 @@ class _StudyPageState extends State<StudyPage> {
               icon: Icon(Icons.more_vert_rounded, color: M.sub),
               onSelected: (v) async {
                 if (v == 'kps') await showChapterKps(context, c.doc, c.range);
+                if (v == 'export_kps') {
+                  if (!mounted) return;
+                  await showKpExportSheet(context, projectId: widget.projectId, preselectChapter: c.range.title);
+                }
                 if (v == 'draw') {
                   final m = emptyMindMap(c);
                   await s.repo.saveMindMap(m);
@@ -200,6 +205,7 @@ class _StudyPageState extends State<StudyPage> {
               },
               itemBuilder: (_) => [
                 const PopupMenuItem(value: 'kps', child: Text('查看知识点')),
+                const PopupMenuItem(value: 'export_kps', child: Text('导出 PDF')),
                 if (c.map == null) const PopupMenuItem(value: 'draw', child: Text('自己画导图')),
                 if (c.map != null) const PopupMenuItem(value: 'regen', child: Text('重新生成导图')),
                 if (c.map != null) const PopupMenuItem(value: 'delete', child: Text('删除导图')),

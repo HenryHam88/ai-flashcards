@@ -71,6 +71,11 @@ AI Flashcards (闪卡刷题) is an open-source study app for Android, Windows, m
     <td align="center"><img src="docs/screenshots/42_concurrency.png" width="190"><br><sub>Concurrency</sub></td>
     <td align="center"><img src="docs/screenshots/43_typed_count.png" width="190"><br><sub>Type a count</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/64_kp_detail.png" width="190"><br><sub>Knowledge-point explanation</sub></td>
+    <td align="center"><img src="docs/screenshots/65_batch_explain.png" width="190"><br><sub>Batch explain a chapter</sub></td>
+    <td align="center"><img src="docs/screenshots/66_kp_export.png" width="190"><br><sub>Export knowledge points as PDF</sub></td>
+  </tr>
 </table>
 
 </details>
@@ -94,6 +99,8 @@ AI Flashcards (闪卡刷题) is an open-source study app for Android, Windows, m
 **Study and AI**
 - Learning section: generate a mind map per chapter, edit or collapse nodes, and save it as an image
 - AI study buddy: chat over selected chapters or pages, grounded in the source, and save the conversation as a note; attach PDF, Word, TXT, or images (up to 5 per chat)
+- Knowledge-point explanations: open a card for the full text and an AI explanation (uses the source page, is cached, can be regenerated or saved as a note); batch-explain a chapter with the concurrency limit and automatic retries on HTTP 429
+- Export knowledge points as a PDF: multi-select chapters or individual points, filter by type, and optionally include cached explanations plus page numbers and type tags
 - Knowledge-point notes: photos, your own notes, AI explanations, related questions, and page references; export to PDF
 - Favorite knowledge points, cards, and questions
 - Web search defaults to "deep search", with reference links under the answer; card and quiz generation never go online

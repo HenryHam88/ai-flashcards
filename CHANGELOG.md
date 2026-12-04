@@ -6,6 +6,19 @@
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-05
+
+### 新增
+
+- 知识点讲解：在「本章知识点」里点开一张卡片，可以看到完整内容和「AI 讲解」。讲解结合教材原文，和「AI 解释」用同一个提示词；结果会按知识点缓存，再次打开不用重复请求。可以「重新生成」，或「存为笔记」把讲解存到这条笔记的 AI 栏。
+- 「整章批量讲解」只给还没有缓存的知识点生成讲解，按设置里的「并发数」同时进行，显示进度，可以随时停止；遇到 429（请求过多）会自动重试。
+- 导出知识点 PDF：章节菜单和「本章知识点」里都可以「导出 PDF」。可多选章节，展开后勾选单个知识点，也可按类型（定义 / 定理 / 公式 / 方法 / 例题等）筛选；「全选 / 全不选」只作用于当前筛出来的项。从某一章打开时会预先选中这一章。可选是否包含已缓存的 AI 讲解（也可先补生成没有讲解的），以及是否显示页码和类型标签。按章节再按小节分组，公式按应用样式排版。文件名形如「项目名-知识点-2026-12-05.pdf」。
+
+### 修复
+
+- 笔记列表截图里的日期随当天变化：测试里改为固定日期。
+- 更新日志页的截图跟上到本版本。
+
 ## [1.6.1] - 2026-11-28
 
 ### 修复
@@ -267,7 +280,8 @@
 - 完整的 LaTeX 公式排版与 Markdown 格式显示。
 - 学习统计页面。
 
-[Unreleased]: https://github.com/HenryHam88/ai-flashcards/compare/v1.6.1...HEAD
+[Unreleased]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/HenryHam88/ai-flashcards/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/HenryHam88/ai-flashcards/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/HenryHam88/ai-flashcards/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/HenryHam88/ai-flashcards/compare/v1.4.1...v1.5.0

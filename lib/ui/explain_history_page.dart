@@ -8,6 +8,7 @@ import '../theme/glass.dart';
 import 'ai_widgets.dart';
 import 'explain_sheet.dart';
 import 'quiz_page.dart';
+import 'kp_explain_page.dart';
 
 String _ago(DateTime t) {
   final d = DateTime.now().difference(t);
@@ -187,10 +188,10 @@ class _HistoryTile extends StatelessWidget {
           },
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(e.kind == 'question' ? Icons.quiz_outlined : Icons.style_outlined, size: 16, color: M.sageDark),
+              Icon(e.kind == 'question' ? Icons.quiz_outlined : (e.kind == 'kp' ? Icons.lightbulb_outline_rounded : Icons.style_outlined), size: 16, color: M.sageDark),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(e.kind == 'question' ? '题目' : (e.kind == 'gone' ? '已删除' : '闪卡'),
+                child: Text(e.kind == 'question' ? '题目' : (e.kind == 'kp' ? '知识点' : (e.kind == 'gone' ? '已删除' : '闪卡')),
                     style: TextStyle(color: M.sageDark, fontSize: 12, fontWeight: FontWeight.w600)),
               ),
               if (e.starred) Icon(Icons.star_rounded, size: 18, color: M.oat.withValues(alpha: 1)),
@@ -257,6 +258,13 @@ class _ExplainThreadPageState extends State<ExplainThreadPage> {
 
   Future<void> _open() async {
     final s = context.read<AppState>();
+    if (e.kind == 'kp') {
+      final kp = await s.repo.kp(e.id);
+      if (!mounted) return;
+      if (kp == null) return toast(context, '这个知识点已经不在了');
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => KpExplainPage(kp: kp)));
+      return;
+    }
     if (e.kind == 'question') {
       final q = await s.repo.question(e.id);
       if (!mounted) return;
@@ -292,7 +300,7 @@ class _ExplainThreadPageState extends State<ExplainThreadPage> {
     final repo = context.read<AppState>().repo;
     final msgs = e.messages.skip(1).toList();
     return GlassScaffold(
-      title: e.kind == 'question' ? '题目解释' : '闪卡解释',
+      title: e.kind == 'question' ? '题目解释' : (e.kind == 'kp' ? '知识点讲解' : '闪卡解释'),
       actions: [
         IconButton(
           tooltip: e.starred ? '取消收藏' : '收藏',
@@ -323,7 +331,7 @@ class _ExplainThreadPageState extends State<ExplainThreadPage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: GlassButton(
-                        label: e.kind == 'question' ? '去做这道题' : '去看这张卡',
+                        label: e.kind == 'question' ? '去做这道题' : (e.kind == 'kp' ? '查看知识点' : '去看这张卡'),
                         icon: Icons.open_in_new_rounded,
                         onTap: _open),
                   ),

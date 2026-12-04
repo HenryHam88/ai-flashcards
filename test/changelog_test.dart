@@ -18,7 +18,7 @@ void main() {
       expect(versions.length, greaterThanOrEqualTo(14));
       final headings = [for (final b in doc.blocks) if (b.type == MdBlockType.heading && b.level == 2) b.text];
       expect(headings, [for (final m in versions) 'v${m[1]}  ·  ${m[2]}']);
-      expect(headings.first, startsWith('v1.6.1'));
+      expect(headings.first, startsWith('v1.7.0'));
       expect(shown.contains('[Unreleased]'), isFalse);
       expect(shown.contains('https://github.com/HenryHam88/ai-flashcards/compare'), isFalse);
     });
@@ -44,6 +44,17 @@ void main() {
       final last = doc.blocks.firstWhere((b) => b.text.startsWith('只改显示：保存的内容'));
       expect(last.type, MdBlockType.bullet);
       expect(last.text, endsWith('显示完全不变。'));
+    });
+
+    test('1.7.0 的条目完整显示', () {
+      final i = doc.blocks.indexWhere((b) => b.type == MdBlockType.heading && b.text.startsWith('v1.7.0'));
+      final j = doc.blocks.indexWhere((b) => b.type == MdBlockType.heading && b.text.startsWith('v1.6.1'));
+      final part = doc.blocks.sublist(i + 1, j);
+      expect(part.where((b) => b.type == MdBlockType.heading).map((b) => b.text), ['新增', '修复']);
+      expect(part.any((b) => b.text.contains('知识点讲解')), isTrue);
+      expect(part.any((b) => b.text.contains('整章批量讲解')), isTrue);
+      expect(part.any((b) => b.text.contains('导出知识点 PDF')), isTrue);
+      expect(part.every((b) => b.type == MdBlockType.heading || b.type == MdBlockType.bullet), isTrue);
     });
 
     test('1.6.0 的条目完整显示', () {

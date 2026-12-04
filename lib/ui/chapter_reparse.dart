@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../services/chapter_reparse.dart';
+import '../services/llm.dart';
 import '../theme/glass.dart';
 import 'favorites_page.dart' show FavoriteButton;
+import 'kp_explain_page.dart';
+import 'kp_export_sheet.dart';
 
 // ============================================================================
 // 按章重新解析（选引擎 → 进度 / 取消 → 新旧对比 → 保存）和章节知识点（查看 / 重新分析）。
@@ -507,10 +510,12 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
   List<KnowledgePoint>? kps;
   (int, int) coverage = (0, 0);
   KpDiff? diff;
-  bool showOld = false, running = false;
+  bool showOld = false, running = false, explaining = false;
   String message = '';
   double frac = 0;
   String? error;
+  final explained = <String>{};
+  AiCancel? _explainCancel;
 
   AppState get s => context.read<AppState>();
 
@@ -526,10 +531,15 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
   Future<void> _load() async {
     final l = await s.reparser.chapterKps(widget.doc, widget.range);
     final c = await s.reparser.kpCoverage(widget.doc, widget.range);
+    final hist = await s.repo.explainHistory(projectId: widget.doc.projectId);
+    final ids = {for (final e in hist) if (e.messages.isNotEmpty) e.id};
     if (mounted) {
       setState(() {
         kps = l;
         coverage = c;
+        explained
+          ..clear()
+          ..addAll(ids);
       });
     }
   }
@@ -630,6 +640,67 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
     }
   }
 
+  void _openKp(KnowledgePoint k) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => KpExplainPage(kp: k))).then((_) {
+      if (mounted) _load();
+    });
+  }
+
+  void _export() {
+    final list = kps ?? [];
+    showKpExportSheet(context, projectId: widget.doc.projectId, preselectChapter: widget.range.title, kps: list);
+  }
+
+  Future<void> _batchExplain() async {
+    final list = kps ?? [];
+    final missing = [for (final k in list) if (!explained.contains(k.id)) k];
+    if (missing.isEmpty) {
+      toast(context, '这些知识点都已经有讲解了');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: M.sheet,
+        title: const Text('整章批量讲解？'),
+        content: Text('将为这一章还没有讲解的 ${missing.length} 个知识点生成 AI 讲解，已有缓存的会跳过。'
+            '按「并发数」同时进行，遇到 429 会自动重试；可以随时停止。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('开始讲解')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final token = AiCancel();
+    setState(() {
+      explaining = true;
+      running = true;
+      error = null;
+      message = '正在讲解（0/${missing.length}）';
+      frac = 0;
+      _explainCancel = token;
+    });
+    final r = await s.explainKps(missing, onlyMissing: true, cancel: token, onProgress: (d, t, cur) {
+      if (mounted) {
+        setState(() {
+          message = t == 0 ? '这些知识点都已经有讲解了' : '正在讲解（$d/$t）${cur.isEmpty ? '' : ' · $cur'}';
+          frac = t == 0 ? 1 : d / t;
+        });
+      }
+    });
+    await _load();
+    if (mounted) {
+      setState(() {
+        explaining = false;
+        running = false;
+        _explainCancel = null;
+        if (r.errors.isNotEmpty || r.cancelled) error = r.summary;
+      });
+      if (r.errors.isEmpty && !r.cancelled) toast(context, r.summary);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = diff;
@@ -642,6 +713,11 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
           children: [
             const Expanded(
               child: Text('本章知识点', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
+            IconButton(
+              tooltip: '导出 PDF',
+              onPressed: running || kps == null || (kps?.isEmpty ?? true) ? null : _export,
+              icon: const Icon(Icons.picture_as_pdf_outlined),
             ),
             TextButton.icon(
               onPressed: running || kps == null ? null : _reanalyze,
@@ -668,6 +744,19 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
             onTap: _continue,
           ),
         ],
+        if (!running && d == null && kps != null && kps!.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Builder(builder: (context) {
+            final n = kps!.where((k) => !explained.contains(k.id)).length;
+            return GlassButton(
+              label: n == 0 ? '整章批量讲解（都已有讲解）' : '整章批量讲解（$n 个还没有）',
+              icon: Icons.auto_awesome_rounded,
+              tint: M.sage,
+              expand: true,
+              onTap: n == 0 ? null : _batchExplain,
+            );
+          }),
+        ],
         if (running) ...[
           const SizedBox(height: 12),
           Text(message, style: const TextStyle(fontSize: 13)),
@@ -677,6 +766,13 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
             color: M.sage,
             backgroundColor: M.glass.withValues(alpha: 0.5),
           ),
+          if (explaining) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(onPressed: () => _explainCancel?.cancel(), icon: const Icon(Icons.stop_rounded), label: const Text('停止')),
+            ),
+          ],
         ],
         if (error != null) ...[
           const SizedBox(height: 10),
@@ -738,10 +834,12 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
         : showOld
         ? (d.removedIds.contains(k.id) ? ('已移除', M.roseDark) : null)
         : (d.addedIds.contains(k.id) ? ('新增', M.sageDark) : null);
+    final hasExplain = explained.contains(k.id);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Glass(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        onTap: running ? null : () => _openKp(k),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -777,9 +875,15 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
               const SizedBox(height: 4),
               MathText(k.content, style: TextStyle(fontSize: 13, height: 1.5, color: M.sub)),
             ],
-            if (k.page > 0) ...[
+            if (k.page > 0 || hasExplain) ...[
               const SizedBox(height: 2),
-              Text('第 ${k.page} ${widget.doc.isSectioned ? '节' : '页'}', style: TextStyle(color: M.sub, fontSize: 11)),
+              Text(
+                [
+                  if (k.page > 0) '第 ${k.page} ${widget.doc.isSectioned ? '节' : '页'}',
+                  if (hasExplain) '已讲解',
+                ].join(' · '),
+                style: TextStyle(color: M.sub, fontSize: 11),
+              ),
             ],
           ],
         ),

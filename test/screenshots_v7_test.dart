@@ -15,6 +15,10 @@ import 'package:ai_flashcards/ui/wrong_book_page.dart';
 import 'package:ai_flashcards/ui/study_page.dart';
 import 'package:ai_flashcards/ui/mindmap_view.dart';
 import 'package:ai_flashcards/ui/notes_page.dart';
+import 'package:ai_flashcards/ui/chapter_reparse.dart';
+import 'package:ai_flashcards/ui/kp_explain_page.dart';
+import 'package:ai_flashcards/ui/kp_export_sheet.dart';
+import 'package:ai_flashcards/theme/glass.dart';
 import 'package:ai_flashcards/services/pdf_export.dart';
 import 'package:ai_flashcards/ui/project_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -211,6 +215,7 @@ $$P(A\mid B)=\frac{P(AB)}{P(B)}$$
     await state.repo.saveKps([
       KnowledgePoint(id: 'kp1', projectId: 'p1', docId: 'd1', chapter: '第一章 随机事件与概率', title: '条件概率', content: r'设 $P(B)>0$，$P(A\mid B)=\dfrac{P(AB)}{P(B)}$', page: 12),
     ]);
+    final day = DateTime(2026, 11, 26, 10);
     final n = StudyNote(
       id: 'n1',
       projectId: 'p1',
@@ -221,9 +226,11 @@ $$P(A\mid B)=\frac{P(AB)}{P(B)}$$
       ai: r'**关键**：分母 $P(B)$ 必须大于零，否则「在 $B$ 发生的条件下」没有意义。',
       questionIds: ['q1'],
       quotes: [NoteQuote(docId: 'd1', page: 12, text: r'为在事件 $B$ 发生的条件下事件 $A$ 发生的**条件概率**。')],
+      createdAt: day,
+      updatedAt: day,
     );
     await state.repo.saveNote(n);
-    await state.repo.saveNote(StudyNote(id: 'n2', projectId: 'p1', chapter: '第一章 随机事件与概率', title: '概率的性质', own: '有限可加性要求两两互不相容。'));
+    await state.repo.saveNote(StudyNote(id: 'n2', projectId: 'p1', chapter: '第一章 随机事件与概率', title: '概率的性质', own: '有限可加性要求两两互不相容。', createdAt: day.add(const Duration(minutes: 5)), updatedAt: day.add(const Duration(minutes: 5))));
     return n;
   }
 
@@ -236,4 +243,72 @@ $$P(A\mid B)=\frac{P(AB)}{P(B)}$$
     final n = await t.runAsync(seedNote);
     await shoot(t, NoteEditorPage(note: n!), '59_note_editor');
   });
+  Future<List<KnowledgePoint>> seedKps() async {
+    await seedChapterPages(state.repo);
+    final list = [
+      KnowledgePoint(id: 'k12_k0', projectId: 'p1', docId: 'd1', chapter: '第一章 随机事件与概率', section: '1.3 条件概率', type: '定义', page: 12, title: '条件概率', content: r'设 $P(B)>0$，$P(A\mid B)=\dfrac{P(AB)}{P(B)}$'),
+      KnowledgePoint(id: 'k12_k1', projectId: 'p1', docId: 'd1', chapter: '第一章 随机事件与概率', section: '1.3 条件概率', type: '定理', page: 12, title: '乘法公式', content: r'$P(AB)=P(A)P(B\mid A)$'),
+      KnowledgePoint(id: 'k12_k2', projectId: 'p1', docId: 'd1', chapter: '第一章 随机事件与概率', section: '1.4 全概率', type: '定理', page: 13, title: '全概率公式', content: r'$P(A)=\sum_i P(B_i)P(A\mid B_i)$'),
+      KnowledgePoint(id: 'k20_k0', projectId: 'p1', docId: 'd1', chapter: '第二章 随机变量及其分布', section: '2.1', type: '定义', page: 20, title: '随机变量', content: '取值由试验结果确定的变量。'),
+    ];
+    await state.repo.saveKps(list);
+    await state.repo.saveExplain(ExplainCache(
+      id: 'k12_k0',
+      projectId: 'p1',
+      kind: 'kp',
+      title: '条件概率',
+      messages: [
+        {'role': 'user', 'content': '讲解条件概率'},
+        {'role': 'assistant', 'content': r'**关键**：分母 $P(B)$ 必须大于零，否则「在 $B$ 发生的条件下」没有意义。$P(A\mid B)=\dfrac{P(AB)}{P(B)}$。'},
+      ],
+    ));
+    return list;
+  }
+
+  testWidgets('知识点详情：完整内容和已缓存的 AI 讲解', (t) async {
+    final list = await t.runAsync(seedKps);
+    await shoot(t, KpExplainPage(kp: list!.first), '64_kp_detail', after: () async {
+      expect(find.text('AI 讲解'), findsWidgets);
+      expect(find.text('重新生成'), findsOneWidget);
+      expect(find.text('存为笔记'), findsOneWidget);
+    });
+  });
+
+  testWidgets('本章知识点：整章批量讲解确认', (t) async {
+    await t.runAsync(seedKps);
+    final doc = PdfDoc(id: 'd1', projectId: 'p1', name: '概率论教材', path: '', type: 'pdf', status: '已解析', pageCount: 40, parsedPages: 40);
+    await shoot(
+      t,
+      Scaffold(
+        backgroundColor: M.sheet,
+        body: SafeArea(
+          child: ChapterKpSheet(doc: doc, range: ChapterRange('第一章 随机事件与概率', 11, 13), scroll: ScrollController()),
+        ),
+      ),
+      '65_batch_explain',
+      after: () async {
+        await settle(t, 6);
+        expect(find.textContaining('整章批量讲解'), findsOneWidget);
+        await t.tap(find.textContaining('整章批量讲解'));
+        await settle(t, 4);
+        expect(find.text('整章批量讲解？'), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets('导出知识点 PDF：预选一章、可筛选类型', (t) async {
+    await t.runAsync(seedKps);
+    await shoot(
+      t,
+      Scaffold(backgroundColor: M.sheet, body: SafeArea(child: const KpExportSheet(projectId: 'p1', preselectChapter: '第一章 随机事件与概率'))),
+      '66_kp_export',
+      after: () async {
+        await settle(t, 6);
+        expect(find.text('导出知识点 PDF'), findsOneWidget);
+        expect(find.text('全选'), findsOneWidget);
+        expect(find.text('先补生成没有讲解的'), findsOneWidget);
+      },
+    );
+  });
+
 }

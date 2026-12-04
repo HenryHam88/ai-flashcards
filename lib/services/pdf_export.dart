@@ -562,3 +562,66 @@ extension NotesPdf on PdfExportService {
     return f.finish();
   }
 }
+
+
+/// 知识点导出的一项：知识点本身 + 可选的已缓存 AI 讲解。
+class KpExportRow {
+  final KnowledgePoint kp;
+  final String explanation;
+  const KpExportRow(this.kp, {this.explanation = ''});
+}
+
+class KpPdfOptions {
+  final bool includeExplanation;
+  final bool showPage;
+  final bool showType;
+  const KpPdfOptions({this.includeExplanation = true, this.showPage = true, this.showType = true});
+}
+
+extension KpPdf on PdfExportService {
+  static Iterable<String> kpTexts(String title, List<KpExportRow> items, KpPdfOptions o) sync* {
+    yield title;
+    for (final it in items) {
+      yield* [it.kp.title, it.kp.content, it.kp.chapter, it.kp.section, it.kp.type];
+      if (o.includeExplanation) yield it.explanation;
+    }
+  }
+
+  /// 知识点讲义：按章节再按小节分组。
+  Future<Uint8List> knowledgePoints(String title, List<KpExportRow> items, KpPdfOptions o, {DateTime? now}) async {
+    final f = PdfFlow(fontBytes, math: math, footerTitle: '$title · 知识点');
+    final when = PdfExportService.dateLabel(now ?? DateTime.now());
+    final explained = items.where((e) => e.explanation.trim().isNotEmpty).length;
+    final sub = o.includeExplanation ? '共 ${items.length} 个知识点（其中 $explained 个有 AI 讲解） · 导出于 $when' : '共 ${items.length} 个知识点 · 导出于 $when';
+    f.title('$title · 知识点', sub);
+    var lastChapter = '', lastSection = '';
+    for (final it in items) {
+      final k = it.kp;
+      if (k.chapter.isNotEmpty && k.chapter != lastChapter) {
+        f.section(k.chapter);
+        lastChapter = k.chapter;
+        lastSection = '';
+      }
+      if (k.section.isNotEmpty && k.section != lastSection) {
+        f.ensure(28);
+        f.text(k.section, size: 12, color: PdfColors.sageDark, bold: true, lineGap: 6);
+        lastSection = k.section;
+      }
+      f.ensure(50);
+      await f.rich(k.title.isEmpty ? '（无标题）' : k.title, size: 13, bold: true);
+      final meta = [
+        if (o.showType && k.type.isNotEmpty) k.type,
+        if (o.showPage && k.page > 0) '第 ${k.page} 页',
+      ];
+      if (meta.isNotEmpty) f.meta(meta.join(' · '));
+      if (k.content.trim().isNotEmpty) await f.rich(k.content, size: 11);
+      if (o.includeExplanation && it.explanation.trim().isNotEmpty) {
+        f.gap(3);
+        f.text('AI 讲解', size: 11, color: PdfColors.sageDark, bold: true, lineGap: 3);
+        await f.rich(it.explanation, size: 10.5, color: PdfColors.sub);
+      }
+      f.divider(before: 6, after: 12);
+    }
+    return f.finish();
+  }
+}

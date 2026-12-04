@@ -10,6 +10,7 @@ import 'chapter_reparse.dart';
 import 'chapter_view_page.dart';
 import 'help_page.dart' show HelpButton;
 import 'home_page.dart' show promptText;
+import 'kp_export_sheet.dart';
 
 /// 编辑一份资料的章节：重命名、新增、删除、与下一章合并、按页拆分、调整起始页；
 /// 也可以按页数自动切分、让 AI 重新分章或恢复自动识别。保存后用于生成范围和出处显示。
@@ -91,6 +92,8 @@ class _ChapterEditorPageState extends State<ChapterEditorPage> {
         await showChapterKps(context, doc, r);
       case 'reanalyze':
         await showChapterKps(context, doc, r, reanalyze: true);
+      case 'export_kps':
+        await showKpExportSheet(context, projectId: doc.projectId, preselectChapter: r.title);
     }
   }
 
@@ -309,6 +312,7 @@ class _ChapterEditorPageState extends State<ChapterEditorPage> {
               const PopupMenuItem(value: 'undo', child: Text('恢复上次解析')),
               const PopupMenuItem(value: 'kps', child: Text('查看知识点')),
               const PopupMenuItem(value: 'reanalyze', child: Text('重新分析知识点')),
+              const PopupMenuItem(value: 'export_kps', child: Text('导出 PDF')),
             ],
           ),
         ]),
