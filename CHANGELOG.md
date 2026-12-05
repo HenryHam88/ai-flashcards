@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### 新增
+
+- 内置 Grok (xAI) 服务商：接口 `https://api.x.ai/v1`（OpenAI 兼容），预填 `grok-4.7` 和 `grok-4.3`，模型 ID 可自行增删；按 xAI 文档提供思考强度档位（grok-4.7 / 4.6：较低到很高；grok-4.5：较低到较高；grok-4.3：可关闭）；服务商卡片上有获取密钥的链接（console.x.ai）。README 和使用帮助增加 Grok 设置说明。
+
 ## [1.7.1] - 2026-12-05
 
 ### 变更

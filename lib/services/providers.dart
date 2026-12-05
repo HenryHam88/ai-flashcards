@@ -16,10 +16,19 @@ class ProviderPreset {
   final String name;
   final String baseUrl;
   final bool keyOptional;
-  const ProviderPreset(this.kind, this.name, this.baseUrl, {this.keyOptional = false});
+  /// 去哪里申请密钥（没有就为空）。
+  final String keyUrl;
+  /// 添加这个服务商时预先填好的模型 ID（用户随时可以增删、改名，或点「拉取模型」换成接口返回的列表）。
+  final List<String> defaultModels;
+  const ProviderPreset(this.kind, this.name, this.baseUrl,
+      {this.keyOptional = false, this.keyUrl = '', this.defaultModels = const []});
 
   static const all = [
-    ProviderPreset('deepseek', 'DeepSeek', 'https://api.deepseek.com'),
+    ProviderPreset('deepseek', 'DeepSeek', 'https://api.deepseek.com',
+        keyUrl: 'https://platform.deepseek.com/api_keys', defaultModels: ['deepseek-flash', 'deepseek-v4-pro']),
+    // xAI Grok：OpenAI 兼容接口（Chat Completions + Bearer 密钥）。模型 ID 见 https://docs.x.ai/docs/models
+    ProviderPreset('xai', 'Grok (xAI)', 'https://api.x.ai/v1',
+        keyUrl: 'https://console.x.ai', defaultModels: ['grok-4.7', 'grok-4.3']),
     ProviderPreset('qwen', '通义千问', 'https://dashscope.aliyuncs.com/compatible-mode/v1'),
     ProviderPreset('zhipu', '智谱', 'https://open.bigmodel.cn/api/paas/v4'),
     ProviderPreset('kimi', 'Kimi', 'https://api.moonshot.cn/v1'),
@@ -101,6 +110,8 @@ class LlmProvider {
       setModelName(e.id, n);
     }
   }
+
+  bool get isXai => kind == 'xai' || (Uri.tryParse(baseUrl)?.host == 'api.x.ai');
 
   bool get isDeepSeek => kind == 'deepseek' || (Uri.tryParse(baseUrl)?.host == 'api.deepseek.com');
 }
@@ -228,6 +239,25 @@ class Reasoning {
           defaultId: 'medium',
           wire: 'doubao',
         ),
+      'grok47' => const ReasoningSpec(
+          // xAI：grok-4.7 / 4.6 的 reasoning_effort 为 low / medium / high（默认）/ xhigh，不能关闭思考
+          // https://docs.x.ai/docs/guides/reasoning
+          levels: [low, medium, high, xhigh],
+          defaultId: 'high',
+          wire: 'grok',
+        ),
+      'grok45' => const ReasoningSpec(
+          // grok-4.5：low / medium / high（默认），不能关闭；xhigh 会按 high 处理
+          levels: [low, medium, high],
+          defaultId: 'high',
+          wire: 'grok',
+        ),
+      'grok43' => const ReasoningSpec(
+          // grok-4.3：none（关闭）/ low（默认）/ medium
+          levels: [off, low, medium],
+          defaultId: 'low',
+          wire: 'grok',
+        ),
       'openai' => const ReasoningSpec(
           // GPT-5 / o 系列常见档：minimal / low / medium / high / xhigh
           levels: [ReasoningLevel('minimal', '关闭'), low, medium, high, xhigh],
@@ -242,6 +272,10 @@ class Reasoning {
     if (kind == 'deepseek' || id.contains('deepseek-flash') || id.contains('deepseek-v4') || id.contains('deepseek-reasoner')) {
       return 'deepseek';
     }
+    // xAI Grok（含 OpenRouter 上的 x-ai/grok-…）。grok-4.20 系列不支持 reasoning_effort，不显示档位
+    if (RegExp(r'grok-4\.[76]($|[^0-9])').hasMatch(id)) return 'grok47';
+    if (RegExp(r'grok-4\.5($|[^0-9])').hasMatch(id)) return 'grok45';
+    if (RegExp(r'grok-4\.3($|[^0-9])').hasMatch(id)) return 'grok43';
     if (id.contains('qwen4') || id.contains('qwen-max') && id.contains('4')) return 'qwen4';
     if (id.contains('qwen3.8') || id.contains('qwen-3.8') || id.contains('qwen3-8')) return 'qwen38';
     if (id.contains('qwen3') || id.contains('qwen-3') || id.contains('qwen2.5') && id.contains('think')) return 'qwen3';
@@ -330,6 +364,8 @@ class Reasoning {
       case 'doubao':
         body['reasoning_effort'] = id;
       case 'openai':
+        body['reasoning_effort'] = id;
+      case 'grok':
         body['reasoning_effort'] = id;
     }
   }
@@ -435,6 +471,7 @@ class ModelCatalog {
     if (id.contains('claude-3') || id.contains('claude-4') || id.contains('claude-sonnet') || id.contains('claude-haiku') || id.contains('claude-opus')) {
       return true;
     }
+    if (RegExp(r'grok-(4|imagine)').hasMatch(id) || id.contains('grok-vision')) return true;
     if (id.contains('gemini') || id.contains('gemma-3') || id.contains('pixtral') || id.contains('llama-4')) return true;
     if (id.contains('qwen2-vl') || id.contains('qwen2.5-vl') || id.contains('qwen3-vl') || id.contains('qwen3.5') || id.contains('qwen-vl')) return true;
     if (id.contains('kimi-k2.5') || id.contains('kimi-vl') || id.contains('kimi-latest')) return true;
@@ -445,6 +482,9 @@ class ModelCatalog {
   static int contextTokens(String model) {
     final id = model.trim().toLowerCase();
     if (id.contains('deepseek-flash') || id.contains('deepseek-v4') || id.contains('kimi-k3') || id.contains('glm-5.3')) return 1000000;
+    // xAI 官方「模型与价格」页：grok-4.3 / grok-4.20 为 1M；grok-4.5 / 4.6 / 4.7 为 500K
+    if (RegExp(r'grok-4\.(3|20)($|[^0-9])').hasMatch(id)) return 1000000;
+    if (RegExp(r'grok-4\.[567]($|[^0-9])').hasMatch(id)) return 500000;
     return 128000;
   }
 
@@ -457,6 +497,7 @@ class ModelCatalog {
     if (host.contains('moonshot.cn') || host.contains('kimi.com') || host.contains('kimi.ai')) return 'kimi';
     if (host.contains('volces.com') || host.contains('volcengineapi.com')) return 'doubao';
     if (host.contains('siliconflow.cn')) return 'siliconflow';
+    if (host == 'api.x.ai') return 'xai';
     if (host.contains('openrouter.ai')) return 'openrouter';
     if (host == '127.0.0.1' || host == 'localhost') return 'ollama';
     return 'custom';

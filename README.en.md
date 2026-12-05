@@ -18,6 +18,9 @@
 
 AI Flashcards (闪卡刷题) is an open-source study app for Android, Windows, macOS, and Linux that turns PDF, Word, or TXT textbooks into flashcards and quizzes, then schedules reviews with the FSRS algorithm. It is similar to Anki, but can use AI to generate cards and questions from your textbooks automatically. Formulas are typeset like a textbook, and all your study data stays on your own device.
 
+> [!TIP]
+> **Supports Grok (xAI)**: add Grok (xAI) in 我的 → AI 模型 with one tap and use `grok-4.7` / `grok-4.3` for card generation, explanations, and the study buddy. See [Using Grok (xAI)](#using-grok-xai).
+
 > [!NOTE]
 > The app interface is currently available in Simplified Chinese only.
 
@@ -105,7 +108,7 @@ AI Flashcards (闪卡刷题) is an open-source study app for Android, Windows, m
 - Knowledge-point notes: photos, your own notes, AI explanations, related questions, and page references; export to PDF
 - Favorite knowledge points, cards, and questions
 - Web search defaults to "deep search", with reference links under the answer; card and quiz generation never go online
-- 我的 → AI 模型: add DeepSeek, Qwen, Zhipu, Kimi, Doubao, SiliconFlow, OpenRouter, Ollama, and others; generation, explanations, and the study buddy can use different models
+- 我的 → AI 模型: add DeepSeek, Grok (xAI), Qwen, Zhipu, Kimi, Doubao, SiliconFlow, OpenRouter, Ollama, and others; generation, explanations, and the study buddy can use different models
 - Answers stream as they are written and can be stopped; conversations can be copied
 
 **Review and practice**
@@ -179,6 +182,17 @@ To update, replace the old files. Data lives in the system's app data folder.
 3. Create a project, upload a textbook, and tap 生成 once parsing finishes.
 
 Generation, explanations, and the study buddy can each use a different model. The API is OpenAI-compatible.
+
+## Using Grok (xAI)
+
+The app has a built-in Grok (xAI) provider (OpenAI-compatible endpoint `https://api.x.ai/v1`). You can use it for card and quiz generation, AI explanations, and the study buddy.
+
+1. Create an API key at [console.x.ai](https://console.x.ai). xAI bills you directly; see the [xAI docs](https://docs.x.ai/docs/models) for pricing.
+2. In the app, open **我的 (Me) → AI 模型 (AI models) → 添加服务商 (Add provider) → Grok (xAI)** and paste the key.
+3. `grok-4.7` (most capable) and `grok-4.3` (cheaper, 1M context, reasoning can be turned off) are pre-filled. Tap 拉取模型 to fetch every model your account can use, or 手动添加 to enter any other model ID.
+4. Tap 测试 to check the connection, then pick a Grok model for 出题 (generation), AI 解释 (explanations), and AI 伴学 (study buddy).
+
+Notes: reasoning effort follows the xAI docs (`grok-4.7`: low / medium / high / xhigh; `grok-4.3`: none / low / medium). Web search still uses DeepSeek's server-side tools and does not go through Grok. Your key stays in the device's secure storage and is never written into the code or uploaded.
 
 ## Supported parsing providers
 
