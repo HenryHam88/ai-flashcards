@@ -21,7 +21,7 @@ void main() {
 
   test('内置服务商都有接口地址（自定义除外）', () {
     expect(ProviderPreset.all.map((p) => p.kind).toList(),
-        ['deepseek', 'qwen', 'zhipu', 'kimi', 'doubao', 'siliconflow', 'openrouter', 'ollama', 'custom']);
+        ['deepseek', 'xai', 'qwen', 'zhipu', 'kimi', 'doubao', 'siliconflow', 'openrouter', 'ollama', 'custom']);
     for (final p in ProviderPreset.all) {
       if (p.kind == 'custom') {
         expect(p.baseUrl, isEmpty);
@@ -30,6 +30,46 @@ void main() {
       }
     }
     expect(ProviderPreset.of('ollama').keyOptional, isTrue);
+  });
+
+  test('Grok (xAI)：预设接口、默认模型、识别地址、思考档位、请求体', () {
+    final x = ProviderPreset.of('xai');
+    expect(x.name, 'Grok (xAI)');
+    expect(x.baseUrl, 'https://api.x.ai/v1');
+    expect(x.keyUrl, 'https://console.x.ai');
+    expect(x.keyOptional, isFalse);
+    expect(ModelCatalog.kindOfUrl('https://api.x.ai/v1'), 'xai');
+    final p = st.addPreset(x);
+    expect(p.kind, 'xai');
+    expect(p.isXai, isTrue);
+    expect(p.models, ['grok-4.7', 'grok-4.3']);
+    expect(ModelCatalog.modelsUrl(p.baseUrl), Uri.parse('https://api.x.ai/v1/models'));
+
+    List<String> ids(String m, [String kind = 'xai']) => Reasoning.of(kind, m)?.levels.map((l) => l.id).toList() ?? const [];
+    expect(ids('grok-4.7'), ['low', 'medium', 'high', 'xhigh']);
+    expect(ids('grok-4.5'), ['low', 'medium', 'high']);
+    expect(ids('grok-4.3'), ['none', 'low', 'medium']);
+    expect(ids('grok-4.20-0309-reasoning'), isEmpty, reason: 'grok-4.20 不支持 reasoning_effort');
+    expect(ids('x-ai/grok-4.7', 'openrouter'), ['low', 'medium', 'high', 'xhigh']);
+    expect(ModelCatalog.canSeeImages('grok-4.7'), isTrue);
+    expect(ModelCatalog.contextTokens('grok-4.7'), 500000);
+    expect(ModelCatalog.contextTokens('grok-4.3'), 1000000);
+
+    final c = LlmClient(baseUrl: x.baseUrl, apiKey: 'k', model: 'grok-4.3', kind: 'xai', reasoning: 'none');
+    final b = c.requestBody([
+      {'role': 'user', 'content': 'hi'}
+    ], json: true);
+    expect(b['model'], 'grok-4.3');
+    expect(b['reasoning_effort'], 'none');
+    expect(b['response_format'], {'type': 'json_object'});
+    expect(b.containsKey('thinking'), isFalse);
+    expect(b.containsKey('stop'), isFalse);
+    expect(b.containsKey('presence_penalty'), isFalse);
+    // 没选过档位：不额外加字段，用 xAI 的默认值
+    final d = LlmClient(baseUrl: x.baseUrl, apiKey: 'k', model: 'grok-4.7', kind: 'xai').requestBody([
+      {'role': 'user', 'content': 'hi'}
+    ]);
+    expect(d.containsKey('reasoning_effort'), isFalse);
   });
 
   test('从旧的接口、模型、密钥字段自动迁移；解释未填则跟随出题', () async {

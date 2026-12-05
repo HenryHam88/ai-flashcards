@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../help/help_articles.dart' show HelpIds;
@@ -135,6 +136,25 @@ class _LlmSettingsPageState extends State<LlmSettingsPage> {
           save: (v) => st.setProviderKey(p.id, v),
           hint: preset.keyOptional ? '本地服务通常不用填' : 'sk-...',
         ),
+        if (preset.keyUrl.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => launchUrl(Uri.parse(preset.keyUrl), mode: LaunchMode.externalApplication),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.open_in_new_rounded, size: 14, color: M.sageDark),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text('获取密钥 · ${Uri.parse(preset.keyUrl).host}',
+                        overflow: TextOverflow.ellipsis, style: TextStyle(color: M.sageDark, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
@@ -336,6 +356,7 @@ class _LlmSettingsPageState extends State<LlmSettingsPage> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 if (p.baseUrl.isNotEmpty) Text(p.baseUrl, style: TextStyle(color: M.sub, fontSize: 12)),
+                if (p.kind == 'xai') Text('Grok 4.7 / 4.3 · OpenAI 兼容接口', style: TextStyle(color: M.sub, fontSize: 12)),
                 if (p.kind == 'custom') Text('自己填写接口地址', style: TextStyle(color: M.sub, fontSize: 12)),
               ]),
             ),

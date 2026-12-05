@@ -207,7 +207,7 @@ class Settings {
       kind: preset.kind,
       name: n.isEmpty ? preset.name : n,
       baseUrl: (baseUrl ?? preset.baseUrl).trim(),
-      models: preset.kind == 'deepseek' ? ['deepseek-flash', 'deepseek-v4-pro'] : [],
+      models: [...preset.defaultModels],
     );
     upsertProvider(p);
     return p;
