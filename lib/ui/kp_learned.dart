@@ -51,10 +51,10 @@ class _KpLearnedToggleState extends State<KpLearnedToggle> {
       child: InkWell(
         onTap: _toggle,
         customBorder: const CircleBorder(),
-        child: Padding(
-          padding: const EdgeInsets.all(2),
-          child: widget.showLabel
-              ? Row(
+        child: widget.showLabel
+            ? Padding(
+                padding: const EdgeInsets.all(2),
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     icon,
@@ -68,9 +68,9 @@ class _KpLearnedToggleState extends State<KpLearnedToggle> {
                       ),
                     ),
                   ],
-                )
-              : icon,
-        ),
+                ),
+              )
+            : SizedBox(width: 40, height: 40, child: Center(child: icon)),
       ),
     );
   }

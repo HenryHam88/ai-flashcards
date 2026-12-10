@@ -862,74 +862,90 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
     final dim = d == null && k.learned;
     final titleColor = dim ? M.text.withValues(alpha: 0.7) : M.text;
     final bodyColor = dim ? M.sub.withValues(alpha: 0.75) : M.sub;
+    const actionW = 40.0;
+    const starH = 28.0;
+    const boxH = 40.0;
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: MathText(
+                k.title,
+                style: dim
+                    ? TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: titleColor)
+                    : const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+            ),
+            if (k.type.isNotEmpty) Text(k.type, style: TextStyle(color: bodyColor, fontSize: 11)),
+            if (d == null) const SizedBox(width: actionW, height: starH),
+            if (tag != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: tag.$2.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  tag.$1,
+                  style: TextStyle(color: tag.$2, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (k.content.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: EdgeInsets.only(right: d == null ? actionW : 0),
+            child: MathText(k.content, style: TextStyle(fontSize: 13, height: 1.5, color: bodyColor)),
+          ),
+        ],
+        if (k.page > 0 || hasExplain) ...[
+          const SizedBox(height: 2),
+          Padding(
+            padding: EdgeInsets.only(right: d == null ? actionW : 0),
+            child: Text(
+              [
+                if (k.page > 0) '第 ${k.page} ${widget.doc.isSectioned ? '节' : '页'}',
+                if (hasExplain) '已讲解',
+              ].join(' · '),
+              style: TextStyle(color: bodyColor, fontSize: 11),
+            ),
+          ),
+        ],
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Glass(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         onTap: running ? null : () => _openKp(k),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: d == null ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: MathText(
-                    k.title,
-                    style: dim
-                        ? TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: titleColor)
-                        : const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-                ),
-                if (k.type.isNotEmpty)
-                  Padding(
-                    padding: d == null ? const EdgeInsets.only(top: 4, right: 2) : EdgeInsets.zero,
-                    child: Text(k.type, style: TextStyle(color: bodyColor, fontSize: 11)),
-                  ),
-                if (d == null)
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 32,
-                        height: 28,
-                        child: FavoriteButton(kind: 'kp', targetId: k.id, projectId: k.projectId, title: k.title, size: 20),
-                      ),
-                      KpLearnedToggle(kp: k, onChanged: () => setState(() {})),
-                    ],
-                  ),
-                if (tag != null) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: tag.$2.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      tag.$1,
-                      style: TextStyle(color: tag.$2, fontSize: 11, fontWeight: FontWeight.w700),
+        child: d == null
+            ? Stack(
+                children: [
+                  ConstrainedBox(constraints: const BoxConstraints(minHeight: starH + boxH), child: body),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    width: actionW,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: actionW,
+                          height: starH,
+                          child: FavoriteButton(kind: 'kp', targetId: k.id, projectId: k.projectId, title: k.title, size: 20),
+                        ),
+                        KpLearnedToggle(kp: k, onChanged: () => setState(() {})),
+                      ],
                     ),
                   ),
                 ],
-              ],
-            ),
-            if (k.content.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              MathText(k.content, style: TextStyle(fontSize: 13, height: 1.5, color: bodyColor)),
-            ],
-            if (k.page > 0 || hasExplain) ...[
-              const SizedBox(height: 2),
-              Text(
-                [
-                  if (k.page > 0) '第 ${k.page} ${widget.doc.isSectioned ? '节' : '页'}',
-                  if (hasExplain) '已讲解',
-                ].join(' · '),
-                style: TextStyle(color: bodyColor, fontSize: 11),
-              ),
-            ],
-          ],
-        ),
+              )
+            : body,
       ),
     );
   }
