@@ -1165,7 +1165,7 @@ String changelogForDisplay(String md) {
   var t = md.replaceAll('\r\n', '\n');
   final i = t.indexOf('\n## [');
   if (i > 0) t = t.substring(i + 1);
-  t = t.replaceAll(RegExp(r'^## \[Unreleased\]\n', multiLine: true), '').replaceAllMapped(
+  t = t.replaceAll(RegExp(r'^## \[Unreleased\][\s\S]*?(?=^## \[)', multiLine: true), '').replaceAllMapped(
       RegExp(r'^## \[(.+?)\] - (.+)$', multiLine: true), (m) => '## v${m[1]}  ·  ${m[2]}');
   t = t.replaceAll(RegExp(r'^\[.+?\]: .+$', multiLine: true), '');
   return t.trim();

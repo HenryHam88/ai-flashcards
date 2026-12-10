@@ -7,6 +7,7 @@ import '../services/chapter_reparse.dart';
 import '../services/llm.dart';
 import '../theme/glass.dart';
 import 'favorites_page.dart' show FavoriteButton;
+import 'kp_learned.dart';
 import 'kp_explain_page.dart';
 import 'kp_export_sheet.dart';
 
@@ -511,6 +512,7 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
   (int, int) coverage = (0, 0);
   KpDiff? diff;
   bool showOld = false, running = false, explaining = false;
+  KpLearnedFilter learnedFilter = KpLearnedFilter.all;
   String message = '';
   double frac = 0;
   String? error;
@@ -704,7 +706,10 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
   @override
   Widget build(BuildContext context) {
     final d = diff;
-    final list = d == null ? (kps ?? []) : (showOld ? d.oldKps : d.newKps);
+    final all = d == null ? (kps ?? []) : (showOld ? d.oldKps : d.newKps);
+    final list = d == null ? applyKpLearnedFilter(all, learnedFilter) : all;
+    final learnedN = kpLearnedCount(kps ?? const []);
+    final totalN = kps?.length ?? 0;
     return ListView(
       controller: widget.scroll,
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -734,6 +739,18 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
         ),
         const SizedBox(height: 4),
         Text('自动数量和出题会用这些知识点。', style: TextStyle(color: M.sub, fontSize: 12)),
+        if (d == null && totalN > 0) ...[
+          const SizedBox(height: 10),
+          KpLearnedBar(learned: learnedN, total: totalN),
+          const SizedBox(height: 10),
+          Row(children: [
+            _tab('全部', learnedFilter == KpLearnedFilter.all, () => setState(() => learnedFilter = KpLearnedFilter.all)),
+            const SizedBox(width: 8),
+            _tab('没学', learnedFilter == KpLearnedFilter.unlearned, () => setState(() => learnedFilter = KpLearnedFilter.unlearned)),
+            const SizedBox(width: 8),
+            _tab('已学', learnedFilter == KpLearnedFilter.learned, () => setState(() => learnedFilter = KpLearnedFilter.learned)),
+          ]),
+        ],
         if (!running && d == null && kps != null && coverage.$2 > 0 && coverage.$1 < coverage.$2) ...[
           const SizedBox(height: 10),
           GlassButton(
@@ -796,6 +813,13 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
           )
+        else if (list.isEmpty && !running && (kps ?? []).isNotEmpty && d == null)
+          Glass(
+            child: Text(
+              learnedFilter == KpLearnedFilter.learned ? '还没有标记已学的知识点。' : '这一章的知识点都已学完。',
+              style: TextStyle(color: M.sub, fontSize: 13),
+            ),
+          )
         else if (list.isEmpty && !running)
           Glass(
             child: Column(
@@ -835,6 +859,9 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
         ? (d.removedIds.contains(k.id) ? ('已移除', M.roseDark) : null)
         : (d.addedIds.contains(k.id) ? ('新增', M.sageDark) : null);
     final hasExplain = explained.contains(k.id);
+    final dim = d == null && k.learned;
+    final titleColor = dim ? M.text.withValues(alpha: 0.7) : M.text;
+    final bodyColor = dim ? M.sub.withValues(alpha: 0.75) : M.sub;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Glass(
@@ -844,16 +871,32 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: d == null ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
                 Expanded(
-                  child: MathText(k.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  child: MathText(
+                    k.title,
+                    style: dim
+                        ? TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: titleColor)
+                        : const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
                 ),
-                if (k.type.isNotEmpty) Text(k.type, style: TextStyle(color: M.sub, fontSize: 11)),
+                if (k.type.isNotEmpty)
+                  Padding(
+                    padding: d == null ? const EdgeInsets.only(top: 4, right: 2) : EdgeInsets.zero,
+                    child: Text(k.type, style: TextStyle(color: bodyColor, fontSize: 11)),
+                  ),
                 if (d == null)
-                  SizedBox(
-                    width: 32,
-                    height: 28,
-                    child: FavoriteButton(kind: 'kp', targetId: k.id, projectId: k.projectId, title: k.title, size: 20),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 32,
+                        height: 28,
+                        child: FavoriteButton(kind: 'kp', targetId: k.id, projectId: k.projectId, title: k.title, size: 20),
+                      ),
+                      KpLearnedToggle(kp: k, onChanged: () => setState(() {})),
+                    ],
                   ),
                 if (tag != null) ...[
                   const SizedBox(width: 6),
@@ -873,7 +916,7 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
             ),
             if (k.content.isNotEmpty) ...[
               const SizedBox(height: 4),
-              MathText(k.content, style: TextStyle(fontSize: 13, height: 1.5, color: M.sub)),
+              MathText(k.content, style: TextStyle(fontSize: 13, height: 1.5, color: bodyColor)),
             ],
             if (k.page > 0 || hasExplain) ...[
               const SizedBox(height: 2),
@@ -882,7 +925,7 @@ class _ChapterKpSheetState extends State<ChapterKpSheet> {
                   if (k.page > 0) '第 ${k.page} ${widget.doc.isSectioned ? '节' : '页'}',
                   if (hasExplain) '已讲解',
                 ].join(' · '),
-                style: TextStyle(color: M.sub, fontSize: 11),
+                style: TextStyle(color: bodyColor, fontSize: 11),
               ),
             ],
           ],

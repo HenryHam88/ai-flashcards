@@ -834,6 +834,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// AI 讲解知识点：和「AI 解释」同一个提示词，带上知识点内容和教材原文。
+  Future<void> setKpLearned(KnowledgePoint k, bool learned) async {
+    k.learned = learned;
+    k.learnedAt = learned ? DateTime.now() : null;
+    await repo.saveKps([k]);
+    changed();
+  }
+
   Future<LlmReply> noteExplain(StudyNote n, {AiIo? io}) async {
     final kp = n.kpId.isEmpty ? null : await repo.kp(n.kpId);
     final item = [n.title, if (kp != null && kp.content.isNotEmpty) kp.content, if (n.own.trim().isNotEmpty) '我的理解：${n.own}'].join('\n');

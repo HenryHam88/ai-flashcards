@@ -17,6 +17,7 @@ import 'ai_widgets.dart';
 import 'llm_settings_page.dart';
 import 'chapter_reparse.dart' show KpPendingCard, showChapterKps;
 import 'kp_export_sheet.dart';
+import 'kp_learned.dart';
 import 'kp_explain_page.dart';
 import 'mindmap_view.dart';
 import 'notes_page.dart' show openNoteFor, pickKnowledgePoint;
@@ -139,6 +140,7 @@ class _StudyPageState extends State<StudyPage> {
     final meta = [
       c.range.end > c.range.start ? '第 ${c.range.start}–${c.range.end} $unit' : '第 ${c.range.start} $unit',
       if (c.kpCount > 0) '${c.kpCount} 个知识点',
+      if (c.kpCount > 0) '已学 ${c.learnedCount} / ${c.kpCount}',
       charsLabel(c.chars),
     ].join(' · ');
     return Padding(
@@ -155,6 +157,10 @@ class _StudyPageState extends State<StudyPage> {
           ]),
           const SizedBox(height: 2),
           Text(meta, style: TextStyle(color: M.sub, fontSize: 12)),
+          if (c.kpCount > 0) ...[
+            const SizedBox(height: 6),
+            KpLearnedBar(learned: c.learnedCount, total: c.kpCount, compact: true, showLabel: false),
+          ],
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
@@ -172,7 +178,10 @@ class _StudyPageState extends State<StudyPage> {
             PopupMenuButton<String>(
               icon: Icon(Icons.more_vert_rounded, color: M.sub),
               onSelected: (v) async {
-                if (v == 'kps') await showChapterKps(context, c.doc, c.range);
+                if (v == 'kps') {
+                  await showChapterKps(context, c.doc, c.range);
+                  if (mounted) _load();
+                }
                 if (v == 'export_kps') {
                   if (!mounted) return;
                   await showKpExportSheet(context, projectId: widget.projectId, preselectChapter: c.range.title);

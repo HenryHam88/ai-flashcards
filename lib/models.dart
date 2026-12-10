@@ -199,6 +199,9 @@ class KnowledgePoint {
   String content;
   int page;
   int priority; // 错题会提高
+  /// 用户勾选「已学」。旧数据没有这个字段，视为未学。
+  bool learned;
+  DateTime? learnedAt;
   KnowledgePoint({
     required this.id,
     required this.projectId,
@@ -210,6 +213,8 @@ class KnowledgePoint {
     this.content = '',
     this.page = 0,
     this.priority = 0,
+    this.learned = false,
+    this.learnedAt,
   });
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -222,6 +227,8 @@ class KnowledgePoint {
         'content': content,
         'page': page,
         'priority': priority,
+        if (learned) 'learned': true,
+        if (learnedAt != null) 'learnedAt': learnedAt!.toIso8601String(),
       };
   factory KnowledgePoint.fromJson(Map<String, dynamic> j) => KnowledgePoint(
         id: j['id'],
@@ -234,8 +241,21 @@ class KnowledgePoint {
         content: j['content'] ?? '',
         page: j['page'] ?? 0,
         priority: j['priority'] ?? 0,
+        learned: j['learned'] == true,
+        learnedAt: DateTime.tryParse('${j['learnedAt'] ?? ''}'),
       );
 }
+
+/// 「本章知识点」列表筛选：全部 / 没学 / 已学。
+enum KpLearnedFilter { all, unlearned, learned }
+
+List<KnowledgePoint> applyKpLearnedFilter(List<KnowledgePoint> kps, KpLearnedFilter filter) => switch (filter) {
+      KpLearnedFilter.all => List.of(kps),
+      KpLearnedFilter.unlearned => [for (final k in kps) if (!k.learned) k],
+      KpLearnedFilter.learned => [for (final k in kps) if (k.learned) k],
+    };
+
+int kpLearnedCount(Iterable<KnowledgePoint> kps) => kps.where((k) => k.learned).length;
 
 class Flashcard {
   String id;

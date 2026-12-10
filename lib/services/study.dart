@@ -11,9 +11,10 @@ class StudyChapter {
   final PdfDoc doc;
   final ChapterRange range;
   final int kpCount;
+  final int learnedCount;
   final int chars; // 本章原文字数
   final ChapterMindMap? map;
-  StudyChapter(this.doc, this.range, {this.kpCount = 0, this.chars = 0, this.map});
+  StudyChapter(this.doc, this.range, {this.kpCount = 0, this.learnedCount = 0, this.chars = 0, this.map});
   String get title => range.title;
   MaterialRef get ref => MaterialRef(docId: doc.id, chapter: range.title, pageFrom: range.start, pageTo: range.end);
 }
@@ -58,8 +59,8 @@ class StudyService {
       for (final r in ranges) {
         final chars = pages.where((p) => p.page >= r.start && p.page <= r.end).fold(0, (a, p) => a + p.text.length);
         if (chars == 0) continue; // 没有解析出文字的章节（如封面、目录）不显示
-        final n = kps.where((k) => k.docId == d.id && (k.chapter == r.title || (k.chapter.isEmpty && k.page >= r.start && k.page <= r.end))).length;
-        out.add(StudyChapter(d, r, kpCount: n, chars: chars, map: maps[ChapterMindMap.idFor(d.id, r.title)]));
+        final inChap = kps.where((k) => k.docId == d.id && (k.chapter == r.title || (k.chapter.isEmpty && k.page >= r.start && k.page <= r.end))).toList();
+        out.add(StudyChapter(d, r, kpCount: inChap.length, learnedCount: kpLearnedCount(inChap), chars: chars, map: maps[ChapterMindMap.idFor(d.id, r.title)]));
       }
     }
     return out;

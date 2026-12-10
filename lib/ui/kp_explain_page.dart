@@ -18,6 +18,7 @@ import 'llm_settings_page.dart';
 import 'notes_page.dart' show openNoteFor;
 import 'settings_pages.dart' show fmtSize;
 import 'snippet_bar.dart';
+import 'kp_learned.dart';
 
 String _charsLabel(int n) => n >= 10000 ? '约 ${(n / 10000).toStringAsFixed(1)} 万字' : '约 $n 字';
 
@@ -311,13 +312,19 @@ class _KpExplainPageState extends State<KpExplainPage> {
       child: Glass(
         padding: const EdgeInsets.fromLTRB(14, 8, 8, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          InkWell(
-            onTap: () => setState(() => expanded = !expanded),
-            child: Row(children: [
-              Expanded(child: MathText(kp.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.4))),
-              Icon(expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: M.sub),
-            ]),
-          ),
+          Row(children: [
+            Expanded(
+              child: InkWell(
+                onTap: () => setState(() => expanded = !expanded),
+                child: Row(children: [
+                  Expanded(child: MathText(kp.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.4))),
+                  Icon(expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: M.sub),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 4),
+            KpLearnedToggle(kp: kp, showLabel: true, onChanged: () => setState(() {})),
+          ]),
           if (meta.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(meta, style: TextStyle(color: M.sub, fontSize: 12)),

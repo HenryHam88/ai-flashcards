@@ -336,4 +336,97 @@ $$P(A\mid B)=\frac{P(AB)}{P(B)}$$
     );
   });
 
+  Future<void> seedLimits() async {
+    await state.repo.saveProject(Project(id: 'p1', name: '数学分析'));
+    await state.repo.saveDoc(PdfDoc(id: 'd1', projectId: 'p1', name: '数学分析教程', path: '', type: 'pdf', status: '已解析', pageCount: 80, parsedPages: 80));
+    await state.repo.savePages([
+      PageText(docId: 'd1', projectId: 'p1', page: 3, source: 'deepseek_text', text: r'''**定义** 若数列 $\{a_n\}$ 存在极限 $A$，则称该数列收敛于 $A$，记作
+$$\lim_{n\to\infty}a_n=A.$$
+也就是说，对任意的 $\varepsilon>0$，存在正整数 $N$，使得当 $n>N$ 时，有 $|a_n-A|<\varepsilon$。'''),
+      PageText(docId: 'd1', projectId: 'p1', page: 4, source: 'deepseek_text', text: r'''**定理**（单调有界）单调有界数列必有极限。
+**定理**（夹逼准则）若 $x_n\le y_n\le z_n$，且 $\lim x_n=\lim z_n=A$，则 $\lim y_n=A$。'''),
+      PageText(docId: 'd1', projectId: 'p1', page: 21, source: 'deepseek_text', text: r'''**定义** 设函数 $f$ 在点 $x_0$ 的某去心邻域内有定义。若对任意 $\varepsilon>0$，存在 $\delta>0$，使得当 $0<|x-x_0|<\delta$ 时有 $|f(x)-A|<\varepsilon$，则称 $\lim_{x\to x_0}f(x)=A$。'''),
+      PageText(docId: 'd1', projectId: 'p1', page: 22, source: 'deepseek_text', text: r'''连续：若 $\lim_{x\to x_0}f(x)=f(x_0)$，则称 $f$ 在 $x_0$ 连续。'''),
+    ]);
+    await state.repo.saveChapterPlan(ChapterPlan(docId: 'd1', projectId: 'p1', source: 'toc', chapters: [
+      ChapterRange('第一章 数列的极限', 1, 20),
+      ChapterRange('第二章 函数的极限', 21, 40),
+    ]));
+    await state.repo.replaceChunks('p1', 'd1', [
+      Chunk(id: 'c1', projectId: 'p1', docId: 'd1', chapter: '第一章 数列的极限', section: '1.1 收敛数列', pageStart: 3, pageEnd: 3, text: ''),
+      Chunk(id: 'c2', projectId: 'p1', docId: 'd1', chapter: '第一章 数列的极限', section: '1.2 单调有界与夹逼', pageStart: 4, pageEnd: 4, text: ''),
+      Chunk(id: 'c3', projectId: 'p1', docId: 'd1', chapter: '第二章 函数的极限', section: '2.1 极限的定义', pageStart: 21, pageEnd: 22, text: ''),
+    ]);
+    final at = DateTime(2026, 12, 8, 21);
+    await state.repo.saveKps([
+      KnowledgePoint(id: 'c1_k0', projectId: 'p1', docId: 'd1', chapter: '第一章 数列的极限', section: '1.1 收敛数列', type: '定义', page: 3, title: '收敛数列', content: r'若数列 $\{a_n\}$ 存在极限 $A$，则称该数列收敛于 $A$。', learned: true, learnedAt: at),
+      KnowledgePoint(id: 'c1_k1', projectId: 'p1', docId: 'd1', chapter: '第一章 数列的极限', section: '1.1 收敛数列', type: '定义', page: 3, title: '极限的精确定义', content: r'$\lim_{n\to\infty}a_n=A$ 表示 $a_n$ 无限接近 $A$。'),
+      KnowledgePoint(id: 'c1_k2', projectId: 'p1', docId: 'd1', chapter: '第一章 数列的极限', section: '1.1 收敛数列', type: '定义', page: 3, title: r'$\varepsilon$-$N$ 定义', content: r'$\forall\varepsilon>0$，存在 $N\in\mathbb{N}$，使得当 $n>N$ 时有 $|a_n-A|<\varepsilon$。'),
+      KnowledgePoint(id: 'c2_k0', projectId: 'p1', docId: 'd1', chapter: '第一章 数列的极限', section: '1.2 单调有界与夹逼', type: '定理', page: 4, title: '单调有界定理', content: '单调有界数列必有极限。', learned: true, learnedAt: at),
+      KnowledgePoint(id: 'c2_k1', projectId: 'p1', docId: 'd1', chapter: '第一章 数列的极限', section: '1.2 单调有界与夹逼', type: '方法', page: 4, title: '夹逼准则', content: r'若 $x_n\le y_n\le z_n$ 且两端极限同为 $A$，则 $\lim y_n=A$。'),
+      KnowledgePoint(id: 'c3_k0', projectId: 'p1', docId: 'd1', chapter: '第二章 函数的极限', section: '2.1 极限的定义', type: '定义', page: 21, title: r'函数极限的 $\varepsilon$-$\delta$ 定义', content: r'$\forall\varepsilon>0$，存在 $\delta>0$，使得当 $0<|x-x_0|<\delta$ 时有 $|f(x)-A|<\varepsilon$。', learned: true, learnedAt: at),
+      KnowledgePoint(id: 'c3_k1', projectId: 'p1', docId: 'd1', chapter: '第二章 函数的极限', section: '2.1 极限的定义', type: '定义', page: 22, title: '函数的连续性', content: r'若 $\lim_{x\to x_0}f(x)=f(x_0)$，则称 $f$ 在 $x_0$ 连续。'),
+    ]);
+  }
+
+  testWidgets('本章知识点：已学勾选、进度和全部筛选', (t) async {
+    await t.runAsync(seedLimits);
+    final doc = PdfDoc(id: 'd1', projectId: 'p1', name: '数学分析教程', path: '', type: 'pdf', status: '已解析', pageCount: 80, parsedPages: 80);
+    await shoot(
+      t,
+      Scaffold(
+        backgroundColor: M.sheet,
+        body: SafeArea(
+          child: ChapterKpSheet(doc: doc, range: ChapterRange('第一章 数列的极限', 1, 20), scroll: ScrollController()),
+        ),
+      ),
+      '68_kp_learned',
+      after: () async {
+        await settle(t, 6);
+        expect(find.text('已学 2 / 5'), findsOneWidget);
+        expect(find.text('全部'), findsOneWidget);
+        expect(find.text('收敛数列'), findsOneWidget);
+        expect(find.text('极限的精确定义'), findsOneWidget);
+        expect(find.text('夹逼准则'), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets('本章知识点：没学筛选', (t) async {
+    await t.runAsync(seedLimits);
+    final doc = PdfDoc(id: 'd1', projectId: 'p1', name: '数学分析教程', path: '', type: 'pdf', status: '已解析', pageCount: 80, parsedPages: 80);
+    await shoot(
+      t,
+      Scaffold(
+        backgroundColor: M.sheet,
+        body: SafeArea(
+          child: ChapterKpSheet(doc: doc, range: ChapterRange('第一章 数列的极限', 1, 20), scroll: ScrollController()),
+        ),
+      ),
+      '69_kp_unlearned_filter',
+      after: () async {
+        await settle(t, 6);
+        await t.tap(find.text('没学'));
+        await settle(t, 4);
+        expect(find.text('已学 2 / 5'), findsOneWidget);
+        expect(find.text('收敛数列'), findsNothing);
+        expect(find.text('极限的精确定义'), findsOneWidget);
+        expect(find.text('夹逼准则'), findsOneWidget);
+        expect(find.text('单调有界定理'), findsNothing);
+      },
+    );
+  });
+
+  testWidgets('学习板块：章节卡片显示已学进度', (t) async {
+    await t.runAsync(seedLimits);
+    await shoot(t, const StudyPage(projectId: 'p1'), '70_chapter_progress', after: () async {
+      await settle(t, 6);
+      expect(find.textContaining('已学 2 / 5'), findsOneWidget);
+      expect(find.textContaining('已学 1 / 2'), findsOneWidget);
+      expect(find.text('第一章 数列的极限'), findsOneWidget);
+      expect(find.text('第二章 函数的极限'), findsOneWidget);
+    });
+  });
+
+
 }

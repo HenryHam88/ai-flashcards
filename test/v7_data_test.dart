@@ -16,7 +16,7 @@ import 'sample_data.dart';
 
 void main() {
   test('v7：新增集合与模型 JSON 往返', () async {
-    expect(SqliteDocStore.schemaVersion, 7);
+    expect(SqliteDocStore.schemaVersion, 8);
     for (final c in ['favorites', 'mindmaps', 'study_chats', 'notes', 'media']) {
       expect(DocStore.allCollections, contains(c));
     }
@@ -121,14 +121,14 @@ void main() {
     expect(await b.repo.isFavorite('card', 'c1'), isTrue);
   });
 
-  test('v6 备份仍可导入到 v7', () async {
+  test('v6 备份仍可导入到当前版本', () async {
     final a = await Phone.create({});
     await seedSampleData(a.repo);
     final bytes = await a.backup.export();
     // 改写成 v6 清单（去掉新集合）后重新校验导入
     final zip = ZipDecoder().decodeBytes(bytes);
     final manifest = jsonDecode(utf8.decode(zip.findFile('manifest.json')!.content)) as Map<String, dynamic>;
-    expect(manifest['schemaVersion'], 7);
+    expect(manifest['schemaVersion'], 8);
     SharedPreferences.setMockInitialValues({});
     final b = await Phone.create({});
     manifest['schemaVersion'] = 6;
