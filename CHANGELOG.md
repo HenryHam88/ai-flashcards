@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-10
+
 ### 新增
 
 - 知识点可以勾选「已学」：在「本章知识点」里，收藏星下面点一下即可，已学的卡片会稍微淡一些。顶部显示已学进度，可用「全部 / 没学 / 已学」筛选；学习板块的章节卡片也会显示已学进度。讲解页标题旁也能勾选。标记会写入备份。
@@ -292,7 +294,8 @@
 - 完整的 LaTeX 公式排版与 Markdown 格式显示。
 - 学习统计页面。
 
-[Unreleased]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.2...HEAD
+[1.7.2]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/HenryHam88/ai-flashcards/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/HenryHam88/ai-flashcards/compare/v1.6.0...v1.6.1
