@@ -53,6 +53,7 @@ void main() {
       expect(part.where((b) => b.type == MdBlockType.heading).map((b) => b.text), ['新增']);
       expect(part.any((b) => b.text.contains('已学')), isTrue);
       expect(part.any((b) => b.text.contains('全部 / 没学 / 已学')), isTrue);
+      expect(part.any((b) => b.text.contains('Grok (xAI)')), isTrue);
       expect(part.every((b) => b.type == MdBlockType.heading || b.type == MdBlockType.bullet), isTrue);
     });
 
