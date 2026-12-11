@@ -342,7 +342,7 @@ class _ExplainThreadPageState extends State<ExplainThreadPage> {
             for (final m in msgs)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: ChatMessageView(text: m['content']!, user: m['role'] == 'user', sources: sourcesOf(m)),
+                child: ChatMessageView(text: m['content']!, user: m['role'] == 'user', sources: sourcesOf(m), reasoning: m['reasoning'] ?? ''),
               ),
             if (busy) AiRunView(run: run, idle: aiIdleText(context.read<AppState>())),
           ]),

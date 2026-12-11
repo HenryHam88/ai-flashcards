@@ -203,6 +203,44 @@ $$P(A\mid B)=\frac{P(AB)}{P(B)}$$
     });
   });
 
+  testWidgets('AI 伴学：思考小标签 + 可折叠的思考过程', (t) async {
+    final provider = state.settings.providers.firstWhere((p) => p.isDeepSeek);
+    provider.models.add('deepseek-v4.1-flash-1017');
+    state.settings.upsertProvider(provider);
+    await t.runAsync(() async {
+      await seedChapterPages(state.repo);
+      await state.repo.saveStudyChat(StudyChat(
+        id: 'sc2',
+        projectId: 'p1',
+        title: '只用教材原理解答',
+        llmProvider: provider.id,
+        llmModel: 'deepseek-v4.1-flash-1017',
+        web: false,
+        scope: [MaterialRef(docId: 'd1', chapter: '第一章 随机事件与概率', pageFrom: 11, pageTo: 13)],
+        messages: [
+          {'role': 'user', 'content': '只用教材原理解答：为什么条件概率要求 P(B)>0？'},
+          {
+            'role': 'assistant',
+            'content': r'''### 教材里的依据
+条件概率 $P(A\mid B)=\dfrac{P(AB)}{P(B)}$ 是用分母 $P(B)$ 把样本空间缩小到 $B$ 之后再度量 $A$（教材第 12 页）。
+
+所以必须有 $P(B)>0$，否则分母为零，「在 $B$ 发生的条件下」没有意义。''',
+            'reasoning': '先回到教材第 12 页的定义：P(A|B)=P(AB)/P(B)。\n条件概率本质上是把样本空间缩小到 B，再看 A 占多少。\n分母是 P(B)，为零时除法无意义，所以定义里必须要求 P(B)>0。\n用户要求只用教材原理，所以不引入测度论里「几乎处处」之类的延伸。',
+          },
+        ],
+      ));
+    });
+    await shoot(t, const StudyPage(projectId: 'p1'), '71_study_thinking', after: () async {
+      await t.tap(find.text('AI 伴学 · 只用教材原理解答'));
+      await settle(t, 8);
+      expect(find.byKey(const ValueKey('thinking-chip')), findsOneWidget);
+      expect(find.text('思考 高'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('thinking-toggle')));
+      await settle(t, 4);
+      expect(find.byKey(const ValueKey('thinking-text')), findsOneWidget);
+    });
+  });
+
   testWidgets('出题模型：AI 联网（默认开启、深度搜索）', (t) async {
     await shoot(t, const LlmSettingsPage(), '60_llm_web', after: () async {
       await t.drag(find.byType(ListView).first, const Offset(0, -300));

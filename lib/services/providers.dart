@@ -299,16 +299,41 @@ class Reasoning {
     return null;
   }
 
-  /// 把用户选的档位写进请求体。深度搜索时 DeepSeek 必须开思考（可保留档位，但不能关掉）。
+  /// 实际会用的档位：这个对话自己选的 → 「我的 → AI 模型」里存的 → 模型默认档。不在这个模型的档位里的当作没选。
+  static String? effectiveLevel(ReasoningSpec? spec, {String? chat, String? saved}) {
+    if (spec == null) return null;
+    bool ok(String? l) => l != null && l.isNotEmpty && spec.levels.any((x) => x.id == l);
+    if (ok(chat)) return chat;
+    if (ok(saved)) return saved;
+    return spec.defaultId;
+  }
+
+  /// 伴学顶部小标签上的短名字。
+  static String shortLabel(String id) => switch (id) {
+        'none' || 'minimal' => '关',
+        'low' => '低',
+        'medium' => '中',
+        'high' => '高',
+        'xhigh' => '很高',
+        'max' => '极高',
+        'enabled' => '开',
+        'budget_short' => '短',
+        'budget_mid' => '中',
+        'budget_long' => '长',
+        _ => id,
+      };
+
+  /// 把思考档位写进请求体：用户选过就按选的；没选过就用这个模型的默认档（界面上高亮的那一档），不再省略。
+  /// 深度搜索时 DeepSeek 必须开思考（可保留档位，但不能关掉）；普通搜索时关闭思考。
   static void apply(Map<String, Object?> body,
-      {required String kind, required String model, String? level, bool deepSearch = false, bool normalSearch = false}) {
+      {required String kind, required String model, String? level, bool deepSearch = false, bool normalSearch = false, bool stream = true}) {
     final spec = of(kind, model);
     final chosen = level != null && spec != null && spec.levels.any((l) => l.id == level);
     final id = chosen ? level : spec?.defaultId;
     final deepWeb = deepSearch;
     final normalWeb = normalSearch;
 
-    // 深度 / 普通联网仍按原来的定义控制思考；用户没选过档位时，不联网的请求保持原样（不额外加字段）
+    // 深度 / 普通联网仍按原来的定义控制思考
     if (spec?.wire == 'deepseek' || kind == 'deepseek' || body['tools'] != null) {
       if (normalWeb) {
         body['thinking'] = {'type': 'disabled'};
@@ -317,11 +342,13 @@ class Reasoning {
       }
       if (deepWeb) {
         body['thinking'] = {'type': 'enabled'};
-        if (chosen && id != 'none' && id != 'enabled') body['reasoning_effort'] = id;
+        if (id != null && id != 'none' && id != 'enabled') body['reasoning_effort'] = id;
         return;
       }
     }
-    if (!chosen) return;
+    if (spec == null) return;
+    // 通义千问 Qwen3 的思考只能在流式调用里打开（非流式必须关）：用户没明确选过档位时，非流式请求不替他打开
+    if (!chosen && !stream && spec.wire.startsWith('qwen')) return;
     switch (spec.wire) {
       case 'deepseek':
         if (id == 'none') {
@@ -481,10 +508,15 @@ class ModelCatalog {
 
   static int contextTokens(String model) {
     final id = model.trim().toLowerCase();
-    if (id.contains('deepseek-flash') || id.contains('deepseek-v4') || id.contains('kimi-k3') || id.contains('glm-5.3')) return 1000000;
+    // DeepSeek-V4.1-Flash-1017 在第三方接口上的 ID 是 deepseek-v4.1-flash-1017，上下文 1M。
+    if (id.contains('deepseek-flash') || id.contains('deepseek-v4') || id.contains('v4.1-flash') || id.contains('kimi-k3') || id.contains('glm-5.3')) {
+      return 1000000;
+    }
+    if (id.contains('gemini-2.5') || id.contains('gemini-2.0') || id.contains('gemini-1.5') || id.contains('gpt-4.1')) return 1000000;
     // xAI 官方「模型与价格」页：grok-4.3 / grok-4.20 为 1M；grok-4.5 / 4.6 / 4.7 为 500K
     if (RegExp(r'grok-4\.(3|20)($|[^0-9])').hasMatch(id)) return 1000000;
     if (RegExp(r'grok-4\.[567]($|[^0-9])').hasMatch(id)) return 500000;
+    if (id.contains('claude')) return 200000;
     return 128000;
   }
 

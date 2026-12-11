@@ -83,7 +83,9 @@ class AiIo {
   final void Function(String text)? onDelta;
   final LlmStatus? onStatus;
   final AiCancel? cancel;
-  const AiIo({this.onDelta, this.onStatus, this.cancel});
+  /// 模型边想边收到的思考内容（累计）。
+  final void Function(String text)? onReasoning;
+  const AiIo({this.onDelta, this.onStatus, this.cancel, this.onReasoning});
 }
 
 class LlmException implements Exception {
@@ -101,6 +103,8 @@ class LlmClient {
   final String kind;
   final String? reasoning;
   final http.Client client;
+  /// 流式回答时收到的思考内容（累计）；由调用方在 [ask] 前设置。
+  void Function(String text)? onReasoning;
   LlmClient({required this.baseUrl, required this.apiKey, required this.model, this.kind = 'custom', this.reasoning, http.Client? client})
       : client = client ?? http.Client();
 
@@ -170,12 +174,13 @@ class LlmClient {
   }
 
   Map<String, Object?> requestBody(List<Map<String, String>> messages,
-      {WebMode web = WebMode.off, bool json = false, double temperature = 0.7, bool stream = false}) {
+      {WebMode web = WebMode.off, bool json = false, double? temperature, bool stream = false}) {
     final on = web != WebMode.off;
     final body = <String, Object?>{
       'model': model,
       'messages': wireMessages(messages, web: on),
-      'temperature': temperature,
+      // 不指定就不发 temperature，由服务端用模型自己的默认值（思考模式下本来也不生效）
+      'temperature': ?temperature,
       'stream': stream,
       if (on) ...{
         'tools': [
@@ -187,7 +192,7 @@ class LlmClient {
       if (json && !on) 'response_format': {'type': 'json_object'},
     };
     // 思考档位按模型实际支持的来；深度搜索必须开思考，普通联网仍然关闭思考
-    Reasoning.apply(body, kind: kind, model: model, level: reasoning, deepSearch: web == WebMode.deep, normalSearch: web == WebMode.normal);
+    Reasoning.apply(body, kind: kind, model: model, level: reasoning, deepSearch: web == WebMode.deep, normalSearch: web == WebMode.normal, stream: stream);
     return body;
   }
 
@@ -257,7 +262,7 @@ class LlmClient {
   Future<LlmReply> ask(List<Map<String, String>> messages,
       {WebMode web = WebMode.off,
       bool json = false,
-      double temperature = 0.7,
+      double? temperature,
       int retries = 3,
       void Function(String text)? onDelta,
       LlmStatus? onStatus,
@@ -336,6 +341,7 @@ class LlmClient {
             if (rc is String && rc.isNotEmpty) {
               if (reasoning.isEmpty && buf.isEmpty) onStatus?.call('正在思考…');
               reasoning.write(rc);
+              onReasoning?.call(reasoning.toString());
             }
             if (d.containsKey('server_tool_calls') || d.containsKey('annotations')) finalDelta = d.cast<String, dynamic>();
           }
@@ -430,7 +436,7 @@ class LlmClient {
     throw LlmException('模型返回的 JSON 无法解析：$lastErr');
   }
 
-  Future<String> chat(List<Map<String, String>> messages, {bool json = false, double temperature = 0.7, int retries = 3}) async {
+  Future<String> chat(List<Map<String, String>> messages, {bool json = false, double? temperature, int retries = 3}) async {
     if (apiKey.isEmpty) throw LlmException('还没有填写出题模型的 API 密钥，请到「我的 → AI 模型」填写');
     Object? lastErr;
     for (var attempt = 0; attempt < retries; attempt++) {
@@ -438,7 +444,7 @@ class LlmClient {
         final body = {
           'model': model,
           'messages': messages,
-          'temperature': temperature,
+          'temperature': ?temperature,
           'stream': false,
           if (json) 'response_format': {'type': 'json_object'},
         };
@@ -545,11 +551,12 @@ class WebRelayLlm extends LlmClient {
   Future<LlmReply> ask(List<Map<String, String>> messages,
       {WebMode web = WebMode.off,
       bool json = false,
-      double temperature = 0.7,
+      double? temperature,
       int retries = 3,
       void Function(String text)? onDelta,
       LlmStatus? onStatus,
       AiCancel? cancel}) async {
+    inner.onReasoning = onReasoning;
     if (web == WebMode.off) {
       return inner.ask(messages, json: json, temperature: temperature, retries: retries, onDelta: onDelta, onStatus: onStatus, cancel: cancel);
     }
@@ -558,7 +565,7 @@ class WebRelayLlm extends LlmClient {
     final r = await inner.ask(found == null ? messages : withFindings(messages, found.content),
         json: json, temperature: temperature, retries: retries, onDelta: onDelta, onStatus: onStatus, cancel: cancel);
     return LlmReply(found == null ? '${r.content}\n\n（联网检索失败：$searchError。这次回答没有联网）' : r.content,
-        sources: found?.sources ?? const [], truncated: r.truncated);
+        sources: found?.sources ?? const [], reasoning: r.reasoning, truncated: r.truncated);
   }
 
   @override
@@ -569,7 +576,7 @@ class WebRelayLlm extends LlmClient {
   }
 
   @override
-  Future<String> chat(List<Map<String, String>> messages, {bool json = false, double temperature = 0.7, int retries = 3}) =>
+  Future<String> chat(List<Map<String, String>> messages, {bool json = false, double? temperature, int retries = 3}) =>
       inner.chat(messages, json: json, temperature: temperature, retries: retries);
 
   @override

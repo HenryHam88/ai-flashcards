@@ -65,11 +65,11 @@ void main() {
     expect(b.containsKey('thinking'), isFalse);
     expect(b.containsKey('stop'), isFalse);
     expect(b.containsKey('presence_penalty'), isFalse);
-    // 没选过档位：不额外加字段，用 xAI 的默认值
+    // 没选过档位：发模型默认档（grok-4.7 为 high）
     final d = LlmClient(baseUrl: x.baseUrl, apiKey: 'k', model: 'grok-4.7', kind: 'xai').requestBody([
       {'role': 'user', 'content': 'hi'}
     ]);
-    expect(d.containsKey('reasoning_effort'), isFalse);
+    expect(d['reasoning_effort'], 'high');
   });
 
   test('从旧的接口、模型、密钥字段自动迁移；解释未填则跟随出题', () async {
@@ -136,7 +136,7 @@ void main() {
     expect(Reasoning.of('deepseek', 'deepseek-flash'), isNotNull);
   });
 
-  test('思考档位按功能 + 模型分别记住；没选过时不往请求里加字段', () {
+  test('思考档位按功能 + 模型分别记住；没选过时发模型默认档', () {
     final p = st.providers.first;
     st.setReasoning(LlmUse.generate, p.id, 'deepseek-flash', 'low');
     st.setReasoning(LlmUse.study, p.id, 'deepseek-flash', 'max');
@@ -148,8 +148,8 @@ void main() {
     final off = c.requestBody([
       {'role': 'user', 'content': 'hi'}
     ]);
-    expect(off.containsKey('thinking'), isFalse);
-    expect(off.containsKey('reasoning_effort'), isFalse);
+    expect(off['thinking'], {'type': 'enabled'}, reason: '没选过档位：发模型默认档');
+    expect(off['reasoning_effort'], 'high');
 
     final chosen = LlmClient(baseUrl: 'https://api.deepseek.com', apiKey: 'k', model: 'deepseek-flash', kind: 'deepseek', reasoning: 'low');
     final body = chosen.requestBody([

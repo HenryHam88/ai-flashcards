@@ -318,7 +318,8 @@ class Settings {
   /// 某个功能实际用的接口。解释 / 伴学没选时跟随出题；[overrideProvider] 用于伴学里换模型。
   LlmEndpoint resolved(LlmUse use, {String? overrideProvider, String? overrideModel}) {
     _migrateSync();
-    var c = (overrideProvider != null && overrideProvider.isNotEmpty && overrideModel != null && overrideModel.isNotEmpty)
+    // 对话自己选的模型：服务商已被删除时当作没选，跟随设置
+    var c = (overrideProvider != null && overrideProvider.isNotEmpty && overrideModel != null && overrideModel.isNotEmpty && providerById(overrideProvider) != null)
         ? ModelChoice(providerId: overrideProvider, modelId: overrideModel)
         : assignment(use);
     final custom = use != LlmUse.generate && !c.follow;

@@ -173,16 +173,18 @@ class AppState extends ChangeNotifier {
   Future<LlmClient> studyLlm({StudyChat? chat}) async {
     final e = studyEndpoint(chat);
     final key = await settings.keyFor(e);
-    return _client(e, key, studyLlmFactory ?? (e.custom ? null : llmFactory));
+    return _client(e, key, studyLlmFactory ?? (e.custom ? null : llmFactory), chatReasoning: chat?.reasoning);
   }
 
   LlmEndpoint studyEndpoint([StudyChat? chat]) =>
       settings.resolved(LlmUse.study, overrideProvider: chat?.llmProvider, overrideModel: chat?.llmModel);
 
   /// 按这个接口实际能否联网决定：能直接用 DeepSeek 工具就直接联网，否则借联网模型检索后再交给它回答。
-  Future<LlmClient> _client(LlmEndpoint e, String key, LlmClient Function(AppState s, String key)? factory) async {
+  /// 思考档位的优先级：这个对话自己选的（[chatReasoning]）→ 「我的 → AI 模型」里存的 → 模型默认档（发请求时补上）。
+  Future<LlmClient> _client(LlmEndpoint e, String key, LlmClient Function(AppState s, String key)? factory, {String? chatReasoning}) async {
     final made = factory?.call(this, key);
-    final main = made ?? LlmClient(baseUrl: e.baseUrl, apiKey: key, model: e.model, kind: e.kind, reasoning: e.reasoning);
+    final level = (chatReasoning ?? '').isNotEmpty ? chatReasoning : e.reasoning;
+    final main = made ?? LlmClient(baseUrl: e.baseUrl, apiKey: key, model: e.model, kind: e.kind, reasoning: level);
     if (settings.webNativeOf(e) || !settings.webRelayOf(e)) return main;
     final wk = await settings.webKey();
     final webE = settings.resolved(LlmUse.web);
@@ -569,6 +571,7 @@ class AppState extends ChangeNotifier {
   Future<LlmReply> _answer(LlmClient client, List<Map<String, String>> msgs, {required WebMode web, AiIo? io}) async {
     var partial = '';
     final onDelta = io?.onDelta;
+    client.onReasoning = io?.onReasoning;
     try {
       final r = await client.ask(withWebGuide(msgs, web),
           web: web,
@@ -617,9 +620,24 @@ class AppState extends ChangeNotifier {
   }
 
   /// 伴学这次要发的消息：选中资料原文进系统提示；附件按模型上下文长度动态分配，放不下时先丢最早的对话，再截断附件。
+  /// 这次伴学能发给 AI 的资料原文上限，按当前对话所用模型的上下文计算。
+  int studyMaterialBudget(StudyChat? chat, {String? providerId, String? modelId, bool? webOn, String? webMode}) {
+    final e = chat != null
+        ? studyEndpoint(chat)
+        : settings.resolved(LlmUse.study, overrideProvider: providerId, overrideModel: modelId);
+    final web = settings.web(
+      chatOn: chat?.web ?? webOn,
+      chatMode: (chat?.webMode ?? webMode) == null
+          ? null
+          : ((chat?.webMode ?? webMode) == 'normal' ? WebMode.normal : WebMode.deep),
+    );
+    final hasAtt = chat != null && chat.attachments.isNotEmpty;
+    return StudyService.budgetFor(contextTokens: e.contextTokens, web: web != WebMode.off, hasAttachments: hasAtt);
+  }
+
   Future<(List<Map<String, String>>, WebMode)> _studyPrompt(StudyChat chat, String question, {String extraSystem = ''}) async {
     final st = study;
-    final mat = await st.material(chat.projectId, chat.scope);
+    final mat = await st.material(chat.projectId, chat.scope, limit: studyMaterialBudget(chat));
     final scope = chat.scope.isEmpty ? '（未选择资料）' : await st.scopeLabel(chat.projectId, chat.scope);
     final web = settings.web(chatOn: chat.web, chatMode: chat.webMode == null ? null : (chat.webMode == 'normal' ? WebMode.normal : WebMode.deep));
     var system = Prompts.fill(settings.prompt('study'), {

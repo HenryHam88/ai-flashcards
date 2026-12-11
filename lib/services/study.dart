@@ -39,7 +39,27 @@ class StudyService {
   StudyService(this.repo, this.settings);
 
   /// 发给 AI 的原文上限（字），超过时按页截断并提示用户缩小范围。
+  /// 旧的固定上限。未传入动态上限时仍用它，避免改到思维导图等其它调用。
   static const budget = 60000;
+
+  /// 按当前伴学模型的上下文长度估算资料原文最多发送多少字。
+  /// 中文按 1 字 ≈ 1 token（与附件分配一致）。
+  /// 先扣 10% 安全余量和 32000 token 回答预留，再给对话历史留一部分；
+  /// 联网时再扣网页预留，但小窗口最多扣上下文的 8%，避免 128K 模型一开联网就只剩很少。
+  /// 有附件时再留一点给附件。结果不会是负数，也不会低于 8000 字。
+  static int budgetFor({required int contextTokens, bool web = false, bool hasAttachments = false}) {
+    final ctx = contextTokens <= 0 ? 128000 : contextTokens;
+    var usable = (ctx * (1 - 0.10)).floor() - 32000;
+    final historyReserve = (ctx * 0.06).round().clamp(16000, 80000);
+    usable -= historyReserve;
+    if (hasAttachments) usable -= (ctx * 0.03).round().clamp(4000, 20000);
+    if (web) {
+      final webCut = (ctx * 0.08).round();
+      usable -= webCut < 64000 ? webCut : 64000;
+    }
+    if (usable < 8000) return 8000;
+    return usable;
+  }
 
   static bool parsed(PdfDoc d) => d.parsedPages > 0 || d.status == '已解析' || d.status == '部分失败';
 

@@ -135,7 +135,7 @@ class _ExplainBodyState extends State<_ExplainBody> {
           for (final m in msgs)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: ChatMessageView(text: m['content']!, user: m['role'] == 'user', sources: sourcesOf(m)),
+              child: ChatMessageView(text: m['content']!, user: m['role'] == 'user', sources: sourcesOf(m), reasoning: m['reasoning'] ?? ''),
             ),
           if (pending != null)
             Padding(

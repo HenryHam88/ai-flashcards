@@ -106,7 +106,7 @@ AI Flashcards (闪卡刷题) is an open-source study app for Android, Windows, m
 
 **Study and AI**
 - Learning section: generate a mind map per chapter, edit or collapse nodes, and save it as an image
-- AI study buddy: chat over selected chapters or pages, grounded in the source, and save the conversation as a note; attach PDF, Word, TXT, or images (up to 5 per chat)
+- AI study buddy: chat over selected chapters or pages, grounded in the source, and save the conversation as a note; attach PDF, Word, TXT, or images (up to 5 per chat). How much source text is sent follows the study model's context window instead of a fixed 60,000-character cap; a thinking-level chip sits at the top and each answer has a collapsible "thinking" block
 - Knowledge-point explanations: open a card into a chat, starting with an AI explanation of the source text (cached, with follow-up questions, same as the study buddy); regenerate or save as a note; batch-explain a chapter with the concurrency limit and automatic retries on HTTP 429. Mark a point as learned on the card; the chapter list and the chapter sheet show progress, and you can filter by All / Unlearned / Learned
 - Export knowledge points as a PDF: multi-select chapters or individual points, filter by type, and optionally include cached explanations plus page numbers and type tags
 - Knowledge-point notes: photos, your own notes, AI explanations, related questions, and page references; export to PDF

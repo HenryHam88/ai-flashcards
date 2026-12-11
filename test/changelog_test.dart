@@ -18,7 +18,7 @@ void main() {
       expect(versions.length, greaterThanOrEqualTo(14));
       final headings = [for (final b in doc.blocks) if (b.type == MdBlockType.heading && b.level == 2) b.text];
       expect(headings, [for (final m in versions) 'v${m[1]}  ·  ${m[2]}']);
-      expect(headings.first, startsWith('v1.7.2'));
+      expect(headings.first, startsWith('v1.7.3'));
       expect(shown.contains('[Unreleased]'), isFalse);
       expect(shown.contains('https://github.com/HenryHam88/ai-flashcards/compare'), isFalse);
     });
@@ -44,6 +44,17 @@ void main() {
       final last = doc.blocks.firstWhere((b) => b.text.startsWith('只改显示：保存的内容'));
       expect(last.type, MdBlockType.bullet);
       expect(last.text, endsWith('显示完全不变。'));
+    });
+
+    test('1.7.3 的条目完整显示', () {
+      final i = doc.blocks.indexWhere((b) => b.type == MdBlockType.heading && b.text.startsWith('v1.7.3'));
+      final j = doc.blocks.indexWhere((b) => b.type == MdBlockType.heading && b.text.startsWith('v1.7.2'));
+      final part = doc.blocks.sublist(i + 1, j);
+      expect(part.where((b) => b.type == MdBlockType.heading).map((b) => b.text), ['新增', '变更']);
+      expect(part.any((b) => b.text.contains('不再固定为 6 万字')), isTrue);
+      expect(part.any((b) => b.text.contains('思考过程')), isTrue);
+      expect(part.any((b) => b.text.contains('temperature')), isTrue);
+      expect(part.every((b) => b.type == MdBlockType.heading || b.type == MdBlockType.bullet), isTrue);
     });
 
     test('1.7.2 的条目完整显示', () {

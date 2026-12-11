@@ -40,7 +40,9 @@ void main() {
     ];
     final off = c.requestBody(msgs, json: true);
     expect(off.containsKey('tools'), isFalse);
-    expect(off.containsKey('thinking'), isFalse, reason: '不联网时保持旧版行为');
+    expect(off['thinking'], {'type': 'enabled'}, reason: '没选过档位：不联网时也发模型默认档（DeepSeek 为 high）');
+    expect(off['reasoning_effort'], 'high');
+    expect(off.containsKey('temperature'), isFalse, reason: '不指定就不发 temperature');
     expect(off['response_format'], {'type': 'json_object'});
     final wire = (off['messages'] as List).last as Map;
     expect(wire.keys, unorderedEquals(['role', 'content']), reason: '不联网时不回传联网记录，也不带应用自己的字段');

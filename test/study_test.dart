@@ -30,14 +30,14 @@ class FakeLlm extends LlmClient {
   }
 
   @override
-  Future<String> chat(List<Map<String, String>> messages, {bool json = false, double temperature = 0.7, int retries = 3}) async {
+  Future<String> chat(List<Map<String, String>> messages, {bool json = false, double? temperature, int retries = 3}) async {
     chats.add(messages);
     return answer;
   }
 
   @override
   Future<LlmReply> ask(List<Map<String, String>> messages,
-      {WebMode web = WebMode.off, bool json = false, double temperature = 0.7, int retries = 3, void Function(String text)? onDelta, LlmStatus? onStatus, AiCancel? cancel}) async {
+      {WebMode web = WebMode.off, bool json = false, double? temperature, int retries = 3, void Function(String text)? onDelta, LlmStatus? onStatus, AiCancel? cancel}) async {
     chats.add(messages);
     webs.add(web);
     onDelta?.call(answer);

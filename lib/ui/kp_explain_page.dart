@@ -395,11 +395,27 @@ class _KpExplainPageState extends State<KpExplainPage> {
                     if (v.follow) {
                       c.llmProvider = null;
                       c.llmModel = null;
-                      c.reasoning = null;
                     } else {
                       c.llmProvider = v.providerId;
                       c.llmModel = v.modelId;
                     }
+                    c.reasoning = null; // 不同模型的思考档位不一样，换模型后回到跟随设置
+                  });
+                  if (c.messages.isNotEmpty) await s.repo.saveStudyChat(c);
+                },
+              ),
+              ChatThinkingChip(
+                state: s,
+                providerId: chat?.llmProvider,
+                modelId: chat?.llmModel,
+                level: chat?.reasoning,
+                web: chatWebMode(s, chat?.web, chat?.webMode),
+                enabled: !busy,
+                onChanged: (v) async {
+                  final c = chat ?? await s.kpChat(kp);
+                  setState(() {
+                    chat = c;
+                    c.reasoning = v.level;
                   });
                   if (c.messages.isNotEmpty) await s.repo.saveStudyChat(c);
                 },
@@ -424,6 +440,7 @@ class _KpExplainPageState extends State<KpExplainPage> {
                   text: msgs[i]['content']!,
                   user: msgs[i]['role'] == 'user',
                   sources: sourcesOf(msgs[i]),
+                  reasoning: msgs[i]['reasoning'] ?? '',
                   actions: msgs[i]['role'] == 'user'
                       ? const []
                       : [

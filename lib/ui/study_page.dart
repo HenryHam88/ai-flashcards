@@ -309,6 +309,7 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
   bool busy = false;
   String? pending; // 正在等回答的问题
   StudyMaterial? material;
+  int materialBudget = StudyService.budget;
   String scopeText = '';
   final run = AiRun();
   // 还没有对话时选的联网方式和模型（建对话时带上）
@@ -316,10 +317,11 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
   String? webMode;
   String? llmProvider;
   String? llmModel;
+  String? reasoningPick; // 还没有对话时选的思考档位
   String? attachStatus; // 正在读取附件时的提示
 
   StudyChat _ensureChat() {
-    final c = chat ?? StudyChat(id: newId(), projectId: widget.projectId, scope: scope, web: webOn, webMode: webMode, llmProvider: llmProvider, llmModel: llmModel);
+    final c = chat ?? StudyChat(id: newId(), projectId: widget.projectId, scope: scope, web: webOn, webMode: webMode, llmProvider: llmProvider, llmModel: llmModel, reasoning: reasoningPick);
     if (chat == null) setState(() => chat = c);
     return c;
   }
@@ -333,6 +335,7 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
         if (mounted) setState(() => attachStatus = st);
       });
       _notify();
+      if (mounted) await _measure();
     } catch (e) {
       if (mounted) toast(context, '$e');
     }
@@ -438,6 +441,7 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
                           await s.removeChatAttachment(chat!, a.id);
                           if (mounted) setState(() {});
                           _notify();
+                          if (mounted) await _measure();
                         },
                   child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.close_rounded, size: 14, color: M.sub)),
                 ),
@@ -484,7 +488,9 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
 
   Future<void> _measure() async {
     final s = context.read<AppState>();
-    final m = await s.study.material(widget.projectId, scope);
+    final budget = s.studyMaterialBudget(chat, providerId: llmProvider, modelId: llmModel, webOn: webOn, webMode: webMode);
+    materialBudget = budget;
+    final m = await s.study.material(widget.projectId, scope, limit: budget);
     final label = await s.study.scopeLabel(widget.projectId, scope);
     if (mounted) setState(() => (material = m, scopeText = label));
     final c = chat;
@@ -522,7 +528,9 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
   }
 
   Future<void> _pickScope() async {
-    final r = await showGlassSheet<List<MaterialRef>>(context, (ctx, sc) => MaterialPickerSheet(chapters: widget.chapters, initial: scope, controller: sc),
+    final budget = context.read<AppState>().studyMaterialBudget(chat, providerId: llmProvider, modelId: llmModel, webOn: webOn, webMode: webMode);
+    final r = await showGlassSheet<List<MaterialRef>>(
+        context, (ctx, sc) => MaterialPickerSheet(chapters: widget.chapters, initial: scope, controller: sc, budget: budget),
         initial: 0.75);
     if (r == null || !mounted) return;
     setState(() => scope = r);
@@ -635,6 +643,7 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
                 chat?.webMode = v.mode;
               });
               if (chat != null && chat!.messages.isNotEmpty) await context.read<AppState>().repo.saveStudyChat(chat!);
+              if (mounted) _measure();
             },
           ),
           const SizedBox(width: 8),
@@ -650,13 +659,31 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
                   llmModel = null;
                   chat?.llmProvider = null;
                   chat?.llmModel = null;
-                  chat?.reasoning = null;
                 } else {
                   llmProvider = v.providerId;
                   llmModel = v.modelId;
                   chat?.llmProvider = v.providerId;
                   chat?.llmModel = v.modelId;
                 }
+                // 不同模型的思考档位不一样，换模型后回到跟随设置
+                reasoningPick = null;
+                chat?.reasoning = null;
+              });
+              if (chat != null && chat!.messages.isNotEmpty) await context.read<AppState>().repo.saveStudyChat(chat!);
+              if (mounted) _measure();
+            },
+          ),
+          ChatThinkingChip(
+            state: context.read<AppState>(),
+            providerId: chat?.llmProvider ?? llmProvider,
+            modelId: chat?.llmModel ?? llmModel,
+            level: chat?.reasoning ?? reasoningPick,
+            web: chatWebMode(context.read<AppState>(), chat?.web ?? webOn, chat?.webMode ?? webMode),
+            enabled: !busy,
+            onChanged: (v) async {
+              setState(() {
+                reasoningPick = v.level;
+                chat?.reasoning = v.level;
               });
               if (chat != null && chat!.messages.isNotEmpty) await context.read<AppState>().repo.saveStudyChat(chat!);
             },
@@ -687,8 +714,8 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
           child: Text(
-              '所选范围共${charsLabel(m.chars)}，超过上限，AI 只能看到前 ${m.used} 字（约 ${m.percent}%，到第 ${m.lastPage} ${m.unit}为止）。'
-              '后面的内容它看不到，建议在上面缩小到具体章节或页码。',
+              '所选范围共${charsLabel(m.chars)}，超过当前模型可发送的上限（${limitLabel(materialBudget)}），AI 只能看到前 ${m.used} 字（约 ${m.percent}%，到第 ${m.lastPage} ${m.unit}为止）。'
+              '后面的内容它看不到，可以换用上下文更大的模型，或在上面缩小到具体章节或页码。',
               style: TextStyle(color: M.roseDark, fontSize: 12, height: 1.4)),
         ),
       _attachments(),
@@ -716,6 +743,7 @@ class _StudyChatSheetState extends State<StudyChatSheet> {
                 text: x['content']!,
                 user: x['role'] == 'user',
                 sources: sourcesOf(x),
+                reasoning: x['reasoning'] ?? '',
                 actions: x['role'] == 'user'
                     ? const []
                     : [
@@ -783,7 +811,8 @@ class MaterialPickerSheet extends StatefulWidget {
   final List<StudyChapter> chapters;
   final List<MaterialRef> initial;
   final ScrollController? controller;
-  const MaterialPickerSheet({super.key, required this.chapters, required this.initial, this.controller});
+  final int budget;
+  const MaterialPickerSheet({super.key, required this.chapters, required this.initial, this.controller, this.budget = StudyService.budget});
   @override
   State<MaterialPickerSheet> createState() => _MaterialPickerSheetState();
 }
@@ -866,8 +895,8 @@ class _MaterialPickerSheetState extends State<MaterialPickerSheet> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
-                    est > StudyService.budget ? '已选${charsLabel(est)}，超过 ${limitLabel(StudyService.budget)}时只发送前一部分，建议缩小范围' : '已选${charsLabel(est)}，可以直接发给 AI',
-                    style: TextStyle(color: est > StudyService.budget ? M.roseDark : M.sub, fontSize: 12)),
+                    est > widget.budget ? '已选${charsLabel(est)}，超过当前模型可发送的上限（${limitLabel(widget.budget)}）时只发送前一部分，可以换用上下文更大的模型，或缩小范围' : '已选${charsLabel(est)}，可以直接发给 AI',
+                    style: TextStyle(color: est > widget.budget ? M.roseDark : M.sub, fontSize: 12)),
               ),
             GlassButton(
               label: picked.isEmpty ? '确定' : '确定（已选 ${picked.length} 项）',

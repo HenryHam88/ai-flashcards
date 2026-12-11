@@ -6,6 +6,20 @@
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-11
+
+### 新增
+
+- AI 伴学（以及知识点讲解页）顶部新增「思考」小标签，和联网、模型标签并排：显示当前思考档位（关 / 低 / 高 / 极高，随模型支持的档位变化），点开可以只为这个对话换档，不用再回设置里改。模型不支持调思考档位时不显示。
+- 回答上方新增可折叠的「思考过程」：模型的思考内容会随对话保存；生成时实时显示并可展开，生成后点一下展开或收起。复制、存为笔记和导出都只用回答正文，不含思考内容；公式显示完全不变。
+
+### 变更
+
+- AI 伴学发给模型的教材原文不再固定为 6 万字，改为按当前伴学模型的上下文长度计算。上下文更大的模型（例如 100 万 token 的 DeepSeek-V4.1-Flash）可以带上更多原文；超出时提示会写明当前上限，并建议换用上下文更大的模型或缩小章节。切换模型或联网方式后，范围提示会立即更新。
+- 没有选过思考档位时，请求里会带上模型的默认档（例如 DeepSeek 为「较高」），和设置里高亮的那一档一致，不再省略后由接口自己决定。优先级：这个对话选的档位 → 「我的 → AI 模型」里保存的 → 模型默认档。深度搜索仍然一定开启思考，普通联网搜索仍然关闭思考。
+- 请求里不再默认带 temperature（原来固定 0.7），由模型自己的默认值决定。
+- 修正：重新打开的伴学对话会记住它自己选的模型和思考档位（原来只有联网方式被记住）。
+
 ## [1.7.2] - 2026-12-10
 
 ### 新增
@@ -294,7 +308,8 @@
 - 完整的 LaTeX 公式排版与 Markdown 格式显示。
 - 学习统计页面。
 
-[Unreleased]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.2...HEAD
+[Unreleased]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.3...HEAD
+[1.7.3]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.2...v1.7.3
 [1.7.2]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/HenryHam88/ai-flashcards/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/HenryHam88/ai-flashcards/compare/v1.6.1...v1.7.0
